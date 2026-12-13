@@ -21,6 +21,11 @@ namespace ClickRelay {
             if(WaitRelease) { WaitRelease=pressed; return; }
             bool rise=pressed && !Held;
             Held=pressed;
+            if(Rule.MapMode) {
+                if(rise) { Count++; Total++; }
+                Active=Down=pressed;
+                return;
+            }
             if(rise) {
                 if(Rule.ToggleMode && Active) { Stop(); return; }
                 Active=true; Down=false; Count=0; next=now;
@@ -47,7 +52,7 @@ namespace ClickRelay {
     sealed class PadLane : IDisposable {
         internal readonly int Index;
         internal readonly List<Pulse> Pulses=new List<Pulse>();
-        internal readonly List<DesktopRule> MouseRules=new List<DesktopRule>();
+        internal readonly List<DesktopRule> DesktopRules=new List<DesktopRule>();
         internal VirtualPad Output;
         internal bool Armed,Lost;
         internal string Fault;
@@ -57,12 +62,12 @@ namespace ClickRelay {
         internal void Pause() {
             Armed=false;
             foreach(Pulse p in Pulses) p.Stop();
-            foreach(DesktopRule d in MouseRules) d.Controller.Disarm();
+            foreach(DesktopRule d in DesktopRules) d.Controller.Disarm();
         }
         internal void ClearRules() {
             Pause(); Pulses.Clear();
-            foreach(DesktopRule d in MouseRules) d.Dispose();
-            MouseRules.Clear();
+            foreach(DesktopRule d in DesktopRules) d.Dispose();
+            DesktopRules.Clear();
         }
         internal PadReport Compose(PadReport source,long now) {
             if(!Armed) return source;
@@ -70,17 +75,18 @@ namespace ClickRelay {
             foreach(Pulse p in Pulses) {
                 Settings s=p.Rule;
                 p.Tick(Gamepads.Pressed(source,s.Trigger),now);
+                if(s.MapMode && s.Trigger==s.Target) continue;
                 if(s.SuppressTrigger && s.Trigger!=s.Target) Gamepads.Set(ref result,s.Trigger,false);
                 if(p.Active || (p.Held && s.Trigger==s.Target)) Gamepads.Set(ref result,s.Target,false);
             }
-            foreach(DesktopRule d in MouseRules) {
+            foreach(DesktopRule d in DesktopRules) {
                 bool held=Gamepads.Pressed(source,d.Config.Trigger);
                 if(d.WaitRelease) d.WaitRelease=held;
                 else d.Controller.Process(d.Config.Trigger,held);
                 if(d.Config.SuppressTrigger) Gamepads.Set(ref result,d.Config.Trigger,false);
             }
             foreach(Pulse p in Pulses)
-                if(p.Down) Gamepads.Set(ref result,p.Rule.Target,true);
+                if(p.Down && !(p.Rule.MapMode && p.Rule.Trigger==p.Rule.Target)) Gamepads.Set(ref result,p.Rule.Target,true);
             return result;
         }
         internal void Send(PadReport state) {
@@ -108,18 +114,22 @@ namespace ClickRelay {
         public void Dispose() { Controller.Disarm(); Engine.Dispose(); }
     }
 
-    // When several rules feed one mouse button, only the last release sends UP.
-    sealed class MouseMixer {
+    // When several rules feed one desktop key or button, only the last release sends UP.
+    sealed class DesktopMixer {
+        readonly Action<string,bool> send;
+        internal DesktopMixer(Action<string,bool> emit) { send=emit; }
         readonly Dictionary<string,int> counts=new Dictionary<string,int>();
         internal void Emit(string button,bool down) {
             lock(counts) {
                 int value; counts.TryGetValue(button,out value);
                 if(down) {
-                    if(value==0) Native.Emit(button,true);
+                    if(value==0) send(button,true);
                     counts[button]=value+1;
                 } else if(value>0) {
-                    if(value==1) Native.Emit(button,false);
-                    counts[button]=value-1;
+                    if(value==1) {
+                        counts.Remove(button);
+                        send(button,false);
+                    } else counts[button]=value-1;
                 }
             }
         }
@@ -143,7 +153,7 @@ namespace ClickRelay {
         readonly object gate=new object();
         readonly SortedDictionary<int,PadLane> lanes=new SortedDictionary<int,PadLane>();
         readonly List<DesktopRule> desktop=new List<DesktopRule>();
-        readonly MouseMixer mixer=new MouseMixer();
+        readonly DesktopMixer mixer;
         readonly ManualResetEvent quit=new ManualResetEvent(false);
         readonly Stopwatch clock=Stopwatch.StartNew();
         readonly Thread worker;
@@ -151,7 +161,9 @@ namespace ClickRelay {
         volatile DesktopRule[] hooks=new DesktopRule[0];
         Func<string> message;
         internal bool Enabled { get { return enabled; } }
-        internal MultiRouter() {
+        internal MultiRouter() : this(Native.Emit) {}
+        internal MultiRouter(Action<string,bool> emit) {
+            mixer=new DesktopMixer(emit);
             worker=new Thread(Pump){IsBackground=true,Name="XInput multi-controller router"};
             worker.Start();
         }
@@ -233,7 +245,7 @@ namespace ClickRelay {
                         else if(samples.ContainsKey(index)) {
                             PadLane l=lanes[index];
                             if(Gamepads.IsOutput(s.Output)) l.Pulses.Add(new Pulse(i,s,l.Input));
-                            else l.MouseRules.Add(new DesktopRule(i,s,mixer.Emit){WaitRelease=Gamepads.Pressed(l.Input,s.Trigger)});
+                            else l.DesktopRules.Add(new DesktopRule(i,s,mixer.Emit){WaitRelease=Gamepads.Pressed(l.Input,s.Trigger)});
                         }
                     }
                     foreach(PadLane l in lanes.Values) l.Armed=!l.Lost;
@@ -262,7 +274,7 @@ namespace ClickRelay {
                 foreach(PadLane l in lanes.Values) {
                     v.Outputs[l.Index]=l.VirtualIndex; v.Lost[l.Index]=l.Lost; v.Input[l.Index]=l.Input;
                     foreach(Pulse p in l.Pulses) v.Rows[p.Row]=new RuleView{Armed=l.Armed,Active=p.Active,Count=p.Count,Total=p.Total,Error=l.Fault};
-                    foreach(DesktopRule d in l.MouseRules) v.Rows[d.Row]=DesktopView(d);
+                    foreach(DesktopRule d in l.DesktopRules) v.Rows[d.Row]=DesktopView(d);
                 }
                 foreach(DesktopRule d in desktop) v.Rows[d.Row]=DesktopView(d);
                 foreach(RuleView r in v.Rows.Values) if(r.Active) v.ActiveCount++;
@@ -290,7 +302,7 @@ namespace ClickRelay {
                             }
                             l.Input=source;
                             if(l.Armed || l.Output!=null) l.Send(l.Compose(source,clock.ElapsedMilliseconds));
-                            foreach(DesktopRule d in l.MouseRules) CheckMouse(d);
+                            foreach(DesktopRule d in l.DesktopRules) CheckDesktop(d);
                             any|=l.Armed;
                         } catch(Exception ex) {
                             l.Pause(); l.Fault=ex.Message;
@@ -299,12 +311,12 @@ namespace ClickRelay {
                             try { l.Send(new PadReport()); } catch { }
                         }
                     }
-                    foreach(DesktopRule d in desktop) { CheckMouse(d); any|=d.Controller.Enabled; }
+                    foreach(DesktopRule d in desktop) { CheckDesktop(d); any|=d.Controller.Enabled; }
                     if(!any) enabled=false;
                 }
             }
         }
-        void CheckMouse(DesktopRule d) {
+        void CheckDesktop(DesktopRule d) {
             if(d.Controller.Enabled && d.Engine.Error!=null) { d.Controller.Disarm(); string error=d.Engine.Error;message=()=>error; }
         }
         public void Dispose() {

@@ -13,10 +13,10 @@ using System.Xml.Serialization;
 
 [assembly: AssemblyTitle("ClickRelay")]
 [assembly: AssemblyProduct("ClickRelay")]
-[assembly: AssemblyInformationalVersion("0.3.1")]
-[assembly: AssemblyFileVersion("0.3.1.0")]
+[assembly: AssemblyInformationalVersion("0.3.2")]
+[assembly: AssemblyFileVersion("0.3.2.0")]
 [assembly: AssemblyDescription("Mouse, keyboard and gamepad auto-repeat for Windows / 多设备连点助手")]
-[assembly: AssemblyVersion("0.3.1.0")]
+[assembly: AssemblyVersion("0.3.2.0")]
 
 namespace ClickRelay {
     public class Settings {
@@ -27,6 +27,8 @@ namespace ClickRelay {
         public string Trigger = "XButton1";
         public string Output = "Left";
         public bool ToggleMode = false;
+        public bool MapMode;
+        [XmlIgnore] public bool SameKey { get { return InputDevice=="Keyboard" && Trigger==Output; } }
         public int IntervalMs = 50;
         public int PressMs = 16;
         public int Limit = 0;
@@ -47,12 +49,20 @@ namespace ClickRelay {
         [StructLayout(LayoutKind.Sequential)] public struct MouseInput {
             public int dx, dy; public uint mouseData, flags, time; public UIntPtr extra;
         }
-        [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public MouseInput mouse; }
+        [StructLayout(LayoutKind.Sequential)] public struct KeyboardInput {
+            public ushort vk,scan; public uint flags,time; public UIntPtr extra;
+        }
+        [StructLayout(LayoutKind.Explicit)] public struct InputUnion {
+            [FieldOffset(0)] public MouseInput mouse;
+            [FieldOffset(0)] public KeyboardInput keyboard;
+        }
         [StructLayout(LayoutKind.Sequential)] public struct Input { public uint type; public InputUnion data; }
         [DllImport("user32.dll", SetLastError=true)] public static extern IntPtr SetWindowsHookEx(int id, HookProc callback, IntPtr module, uint threadId);
         [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
         [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
         [DllImport("kernel32.dll", CharSet=CharSet.Auto)] public static extern IntPtr GetModuleHandle(string name);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code,uint type);
         [DllImport("user32.dll", SetLastError=true)] public static extern uint SendInput(uint count, Input[] input, int size);
         [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr window, int id);
@@ -63,11 +73,28 @@ namespace ClickRelay {
         [DllImport("wtsapi32.dll")] public static extern bool WTSRegisterSessionNotification(IntPtr window, uint flags);
         [DllImport("wtsapi32.dll")] public static extern bool WTSUnRegisterSessionNotification(IntPtr window);
 
-        public static void Emit(string output, bool down) {
-            uint flag = output == "Right" ? (down ? 0x0008u : 0x0010u)
-                : output == "Middle" ? (down ? 0x0020u : 0x0040u) : (down ? 0x0002u : 0x0004u);
-            Input item = new Input(); item.type = 0;
-            item.data.mouse.flags = flag; item.data.mouse.extra = new UIntPtr(Marker);
+        internal static Input BuildInput(string output,bool down) {
+            Input item=new Input();
+            if(KeyboardKeys.Supports(output)) {
+                ushort vk=KeyboardKeys.Code(output);
+                item.type=1;
+                item.data.keyboard.vk=vk;
+                item.data.keyboard.scan=(ushort)(MapVirtualKeyW(vk,0)&0xFF);
+                item.data.keyboard.flags=(down?0u:2u) | (KeyboardKeys.Extended(vk)?1u:0u);
+                item.data.keyboard.extra=new UIntPtr(Marker);
+            } else {
+                switch(output) {
+                    case "Left": item.data.mouse.flags=down?2u:4u; break;
+                    case "Right": item.data.mouse.flags=down?8u:16u; break;
+                    case "Middle": item.data.mouse.flags=down?32u:64u; break;
+                    default: throw new ArgumentException(L.InvalidOutput);
+                }
+                item.data.mouse.extra=new UIntPtr(Marker);
+            }
+            return item;
+        }
+        public static void Emit(string output,bool down) {
+            Input item=BuildInput(output,down);
             if (SendInput(1, new Input[] { item }, Marshal.SizeOf(typeof(Input))) != 1)
                 throw new Win32Exception(Marshal.GetLastWin32Error(), L.ClickError);
         }
@@ -85,22 +112,23 @@ namespace ClickRelay {
     }
 
     // One background worker serializes all down/up pairs, including rapid stop/restart.
-    // A canceled run always releases its last generated mouse-down before the next run.
+    // A quick mapped tap still needs both edges, even if released before the worker wakes.
     public sealed class ClickEngine : IDisposable {
         sealed class Run {
             public readonly ManualResetEvent Cancel = new ManualResetEvent(false);
-            public Settings Config; public bool Started; public long Count;
+            public Settings Config; public long Count;
         }
         readonly object gate = new object();
         readonly AutoResetEvent wake = new AutoResetEvent(false);
         readonly Action<string, bool> emit;
         readonly Thread worker;
+        readonly System.Collections.Generic.Queue<Run> pending=new System.Collections.Generic.Queue<Run>();
         Run current, latest;
         bool disposed;
         long total;
         string error;
         public ClickEngine(Action<string, bool> emitter) {
-            emit = emitter; worker = new Thread(Work); worker.IsBackground = true; worker.Name = "Mouse click worker"; worker.Start();
+            emit = emitter; worker = new Thread(Work); worker.IsBackground = true; worker.Name = "Desktop output worker"; worker.Start();
         }
         public bool Running { get { lock (gate) return current != null; } }
         public long Count { get { lock (gate) return latest == null ? 0 : Interlocked.Read(ref latest.Count); } }
@@ -109,29 +137,39 @@ namespace ClickRelay {
         public void Start(Settings config) {
             lock (gate) {
                 if (disposed) return;
-                CancelLocked(); error = null;
-                latest = current = new Run { Config = Copy(config) }; wake.Set();
+                ReleaseLocked(); error = null;
+                latest = current = new Run { Config = config.Copy() };
+                pending.Enqueue(current);
+                wake.Set();
             }
         }
-        public void Stop() { lock (gate) CancelLocked(); }
-        void CancelLocked() {
-            if (current == null) return;
+        public void Release() { lock(gate) ReleaseLocked(); }
+        void ReleaseLocked() {
+            if(current==null) return;
             current.Cancel.Set();
-            if (!current.Started) current.Cancel.Dispose();
-            current = null;
+            current=null;
         }
-        static Settings Copy(Settings s) {
-            return new Settings { InputDevice=s.InputDevice, Trigger=s.Trigger, Output=s.Output, ToggleMode=s.ToggleMode, IntervalMs=s.IntervalMs,
-                PressMs=s.PressMs, Limit=s.Limit, SuppressTrigger=s.SuppressTrigger, AlwaysOnTop=s.AlwaysOnTop };
+        public void Stop() { lock(gate) CancelLocked(); }
+        void CancelLocked() {
+            ReleaseLocked();
+            while(pending.Count>0) pending.Dequeue().Cancel.Dispose();
         }
         void Work() {
             while (true) {
-                wake.WaitOne();
                 Run run;
-                lock (gate) { if (disposed) return; run = current; if (run != null) run.Started = true; }
-                if (run == null) continue;
+                lock(gate) {
+                    if(disposed) return;
+                    run=pending.Count==0 ? null : pending.Dequeue();
+                }
+                if(run==null) { wake.WaitOne(); continue; }
                 try {
-                    while (!run.Cancel.WaitOne(0)) {
+                    if(run.Config.MapMode) {
+                        emit(run.Config.Output,true);
+                        try {
+                            Interlocked.Increment(ref run.Count); Interlocked.Increment(ref total);
+                            run.Cancel.WaitOne();
+                        } finally { emit(run.Config.Output,false); }
+                    } else while (!run.Cancel.WaitOne(0)) {
                         Stopwatch cadence = Stopwatch.StartNew();
                         bool down = false;
                         try {
@@ -144,7 +182,7 @@ namespace ClickRelay {
                         if (run.Cancel.WaitOne(remaining)) break;
                     }
                 } catch (Exception ex) {
-                    lock (gate) { if (ReferenceEquals(current, run)) error = ex.Message; }
+                    lock (gate) { if (ReferenceEquals(latest, run)) error = ex.Message; }
                 } finally {
                     lock (gate) { if (ReferenceEquals(current, run)) current = null; }
                     run.Cancel.Dispose();
@@ -180,9 +218,9 @@ namespace ClickRelay {
                 }
             } else {
                 held=false;
-                if (!config.ToggleMode) engine.Stop();
+                if (!config.ToggleMode) engine.Release();
             }
-            return config.SuppressTrigger;
+            return config.SuppressTrigger || config.SameKey;
             }
         }
     }
@@ -196,23 +234,27 @@ namespace ClickRelay {
     sealed class TestSurface : Control {
         public long ClickCount;
         public string LastButton = "";
+        internal void CountOutput(string id) {
+            if(LastButton!=id) { ClickCount=0; LastButton=id; }
+            ClickCount++;
+            Invalidate();
+        }
         public TestSurface() { DoubleBuffered=true; BackColor=Color.White; Cursor=Cursors.Cross; TabStop=false; }
         protected override void WndProc(ref Message m) {
             int id=m.Msg;
             if (id==0x201 || id==0x203 || id==0x204 || id==0x206 || id==0x207 || id==0x209) {
-                ClickCount++;
-                LastButton=(id==0x201 || id==0x203) ? "Left" : (id==0x204 || id==0x206) ? "Right" : "Middle";
-                Invalidate();
+                CountOutput((id==0x201 || id==0x203) ? "Left" : (id==0x204 || id==0x206) ? "Right" : "Middle");
             }
             base.WndProc(ref m);
         }
         protected override void OnPaint(PaintEventArgs e) {
             base.OnPaint(e);
             Ui.Round(e.Graphics,ClientRectangle,Ui.U(6),Ui.Soft,Color.Empty);
-            Ui.Symbol(e.Graphics,"mouse",Ui.U(18),Height/2,Ui.Muted,17);
-            string text=LastButton.Length==0?L.Test:LastButton=="Left"?L.ClickLeft:LastButton=="Right"?L.ClickRight:L.ClickMiddle;
+            bool keyboard=KeyboardKeys.Supports(LastButton);
+            Ui.Symbol(e.Graphics,keyboard?"keyboard":"mouse",Ui.U(18),Height/2,Ui.Muted,17);
+            string text=keyboard?KeyboardKeys.Label(LastButton):LastButton.Length==0?L.Test:LastButton=="Left"?L.ClickLeft:LastButton=="Right"?L.ClickRight:L.ClickMiddle;
             Ui.Text(e.Graphics,text,Ui.Small,Ui.Muted,Ui.R(33,0,65,38));
-            Ui.Text(e.Graphics,ClickCount.ToString("N0")+(!L.Chinese&&ClickCount==1?" click":L.Clicks),Ui.Bold,Ui.Ink,Ui.R(95,0,94,38),true);
+            Ui.Text(e.Graphics,ClickCount.ToString("N0")+(keyboard && !L.Chinese ? (ClickCount==1?" press":" presses") : !L.Chinese&&ClickCount==1?" click":L.Clicks),Ui.Bold,Ui.Ink,Ui.R(95,0,94,38),true);
         }
     }
 
@@ -262,8 +304,9 @@ namespace ClickRelay {
                 Check(Marshal.SizeOf(typeof(Native.Input))==40,"64-bit SendInput structure layout");
                 bool downFlag; Check(Native.MouseKey(0x20B,0x00010000,out downFlag)=="XButton1" && downFlag,"mouse side button decoding");
                 Check(Native.MouseKey(0x20C,0x00020000,out downFlag)=="XButton2" && !downFlag,"mouse side button release decoding");
+                KeyboardChecks.Run();
                 GamepadChecks.UnitTests();
-                File.WriteAllText(report,"PASS: locale defaults and overrides, hold, release, finite count, fresh press, toggle, pause, rapid restart, configuration, native input layout, controller button mapping and forwarding.\r\n");
+                File.WriteAllText(report,"PASS: locale defaults and overrides, hold, release, finite count, fresh press, toggle, pause, rapid restart, configuration, native input layout, keyboard output, remap press/release and fast taps, shared keys, controller button mapping and forwarding.\r\n");
             } catch(Exception ex) { File.WriteAllText(report,"FAIL: "+ex+"\r\n"); Environment.ExitCode=1; }
         }
     }
@@ -287,6 +330,11 @@ namespace ClickRelay {
             using(Mutex mutex=new Mutex(true,"Local\\MouseSideButtonClicker.v2",out first)) {
                 if(!first) {
                     IntPtr existing=Native.FindWindow(null,MainForm.WindowTitle);
+                    // Also find locally tested builds that predate this release.
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.4.2");
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.4.1");
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.4");
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.1");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"多设备连点器");
                     if(existing!=IntPtr.Zero) { Native.ShowWindow(existing,9); Native.SetForegroundWindow(existing); }

@@ -72,6 +72,11 @@ namespace ClickRelay {
                     case "refresh":
                         g.DrawArc(p,2,2,16,16,10,313);
                         g.DrawLines(p,new[]{new Point(11,6),new Point(17,6),new Point(17,1)});break;
+                    case "keyboard":
+                        g.DrawRectangle(p,1,4,18,12);
+                        for(int row=7;row<=10;row+=3) for(int col=4;col<=16;col+=4)
+                            g.FillEllipse(b,col-1,row-1,2,2);
+                        g.DrawLine(p,6,13,14,13);break;
                     case "scan":
                         g.DrawEllipse(p,3,3,14,14);g.FillEllipse(b,8,8,4,4);
                         g.DrawLine(p,1,10,5,10);g.DrawLine(p,15,10,19,10);g.DrawLine(p,10,1,10,5);g.DrawLine(p,10,15,10,19);break;

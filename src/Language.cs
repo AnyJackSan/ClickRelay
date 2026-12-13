@@ -30,13 +30,13 @@ namespace ClickRelay {
         internal static string Enable { get { return Chinese ? "启用" : "Enable"; } }
         internal static string EnableTip { get { return Chinese ? "启用或暂停勾选的规则 (F8)" : "Enable or pause checked rules (F8)"; } }
         internal static string Stop { get { return Chinese ? "停止" : "Stop"; } }
-        internal static string StopTip { get { return Chinese ? "停止全部连发 (F12)" : "Stop all repeats (F12)"; } }
+        internal static string StopTip { get { return Chinese ? "停止所有规则 (F12)" : "Stop all rules (F12)"; } }
         internal static string Pin { get { return Chinese ? "置顶" : "Pin"; } }
         internal static string PinTip { get { return Chinese ? "窗口置顶" : "Always on top"; } }
         internal static string Save { get { return Chinese ? "保存" : "Save"; } }
         internal static string SaveTip { get { return Chinese ? "保存全部规则" : "Save all rules"; } }
         internal static string GamepadHelp { get { return Chinese ? "手柄帮助" : "Gamepad help"; } }
-        internal static string Rules { get { return Chinese ? "连发规则" : "Rules"; } }
+        internal static string Rules { get { return Chinese ? "按键规则" : "Rules"; } }
         internal static string Add { get { return Chinese ? "新增" : "Add"; } }
         internal static string CopyDefault { get { return Chinese ? "复制到手柄 2" : "Copy to Pad 2"; } }
         internal static string Delete { get { return Chinese ? "删除选中规则" : "Delete selected rule"; } }
@@ -48,6 +48,13 @@ namespace ClickRelay {
         internal static string Detect { get { return Chinese ? "识别" : "Detect"; } }
         internal static string DetectTip { get { return Chinese ? "按下要识别的按键，Esc 取消" : "Press the trigger to detect it. Esc cancels."; } }
         internal static string Output { get { return Chinese ? "输出键" : "Output"; } }
+        internal static string OutputTip { get { return Chinese ? "按一下要输出的键盘按键，Esc 取消" : "Press a keyboard key to use as output. Esc cancels."; } }
+        internal static string OutputPrompt { get { return Chinese ? "按下输出键 · Esc 取消" : "Press output key · Esc cancels"; } }
+        internal static string KeyPrefix { get { return Chinese ? "键盘 · " : "Key · "; } }
+        internal static string Map { get { return Chinese ? "映射" : "Map"; } }
+        internal static string Mapped { get { return Chinese ? "按下" : "Down"; } }
+        internal static string MapTip { get { return Chinese ? "按下时按住输出键，松手时释放，不连发" : "Hold the output until the trigger is released. No repeat."; } }
+        internal static string InvalidMode { get { return Chinese ? "映射和切换不能同时启用。" : "Map and Toggle cannot both be enabled."; } }
         internal static string Mode { get { return Chinese ? "模式" : "Mode"; } }
         internal static string Hold { get { return Chinese ? "按住" : "Hold"; } }
         internal static string Toggle { get { return Chinese ? "切换" : "Toggle"; } }
@@ -61,14 +68,16 @@ namespace ClickRelay {
         internal static string Block { get { return Chinese ? "屏蔽原键" : "Block original"; } }
         internal static string Refresh { get { return Chinese ? "刷新设备" : "Refresh"; } }
         internal static string RefreshTip { get { return Chinese ? "刷新手柄列表" : "Refresh gamepads"; } }
-        internal static string TestTip { get { return Chinese ? "鼠标连点测试区" : "Test mouse clicks here"; } }
+        internal static string TestTip { get { return Chinese ? "在这里试点鼠标。窗口在前台时，键盘输出也显示在这里。" : "Test clicks here. Keyboard output appears here while this window is active."; } }
         internal static string Unavailable { get { return Chinese ? "虚拟输出，不可用" : "Virtual output, unavailable"; } }
         internal static string Connected { get { return Chinese ? "已连接" : "Connected"; } }
         internal static string Offline { get { return Chinese ? "未连接" : "Offline"; } }
         internal static string Pad { get { return Chinese ? "手柄 " : "Pad "; } }
         internal static string Mouse { get { return Chinese ? "鼠标" : "Mouse"; } }
+        internal static string DesktopDevice { get { return Chinese ? "键盘 / 鼠标" : "Keyboard / Mouse"; } }
+        internal static string NewRule { get { return Chinese ? "新规则" : "New rule"; } }
         internal static string Keyboard { get { return Chinese ? "键盘" : "Keyboard"; } }
-        internal static string SameButton { get { return Chinese ? "手柄 · 同一按键" : "Pad · Same button"; } }
+        internal static string SameButton { get { return Chinese ? "手柄 · 同一按键" : "Pad · Same"; } }
         internal static string PadPrefix { get { return Chinese ? "手柄 · " : "Pad · "; } }
         internal static string BlockPadTip { get { return Chinese ? "不把触发键转发到虚拟手柄" : "Do not forward the original trigger to the virtual gamepad"; } }
         internal static string BlockInputTip { get { return Chinese ? "屏蔽触发键原有操作" : "Block the trigger's normal action"; } }
@@ -118,7 +127,7 @@ namespace ClickRelay {
         internal static string Paused { get { return Chinese ? "已暂停" : "Paused"; } }
         internal static string Pause { get { return Chinese ? "暂停" : "Pause"; } }
         internal static string AwaitingTrigger { get { return Chinese ? "请按下触发键    Esc 取消" : "Press a trigger · Esc to cancel"; } }
-        internal static string SavePrompt { get { return Chinese ? "是否保存尚未保存的连发规则？" : "Save changes before exiting?"; } }
+        internal static string SavePrompt { get { return Chinese ? "退出前保存改动吗？" : "Save changes before exiting?"; } }
         internal static string Unlimited { get { return Chinese ? "不限" : "No limit"; } }
         internal static string Mapping { get { return Chinese ? "按键映射" : "Mapping"; } }
         internal static string Interval { get { return Chinese ? "间隔" : "Interval"; } }
@@ -154,7 +163,7 @@ namespace ClickRelay {
         internal static string SendInput { get { return Chinese ? "发送手柄输入" : "Send gamepad input"; } }
         internal static string InvalidVersion { get { return Chinese ? "配置版本不兼容。" : "Unsupported settings version."; } }
         internal static string InvalidTrigger { get { return Chinese ? "触发键与输入设备不匹配。" : "Trigger does not match input device."; } }
-        internal static string InvalidOutput { get { return Chinese ? "输出按键无效。" : "Invalid output button."; } }
+        internal static string InvalidOutput { get { return Chinese ? "输出按键无效。" : "Invalid output key or button."; } }
         internal static string InvalidTime { get { return Chinese ? "按下时长必须小于连发间隔。" : "Press time must be shorter than the interval."; } }
         internal static string InvalidCount { get { return Chinese ? "次数必须在 0 至 10000000 之间。" : "Count must be between 0 and 10,000,000."; } }
         internal static string DuplicateRule { get { return Chinese ? "同一设备已有相同的触发键和输出键。请修改或停用重复规则。" : "Duplicate trigger and output on this device. Change or uncheck one rule."; } }
@@ -166,11 +175,11 @@ namespace ClickRelay {
         internal static string Skipped { get { return Chinese ? " 未连接，已跳过；其他规则正常运行。" : " offline. Skipped; other rules are still running."; } }
         internal static string Lost { get { return Chinese ? " 已断开，已独立停用。重连后请重新启用。" : " disconnected. Reconnect it and enable rules again."; } }
         internal static string PadPaused { get { return Chinese ? " 已暂停：" : " paused: "; } }
-        internal static string ClickError { get { return Chinese ? "Windows 未接受模拟点击。" : "Windows rejected the simulated click."; } }
+        internal static string ClickError { get { return Chinese ? "Windows 未接受模拟输入。" : "Windows rejected the simulated input."; } }
         internal static string ClickLeft { get { return Chinese ? "左键" : "Left click"; } }
         internal static string ClickRight { get { return Chinese ? "右键" : "Right click"; } }
         internal static string ClickMiddle { get { return Chinese ? "中键" : "Middle"; } }
-        internal static string Test { get { return Chinese ? "鼠标测试" : "Test clicks"; } }
+        internal static string Test { get { return Chinese ? "按键测试" : "Test input"; } }
         internal static string Clicks { get { return Chinese ? " 次" : " clicks"; } }
         internal static string StartupError { get { return Chinese ? "ClickRelay 无法启动" : "ClickRelay could not start"; } }
         internal static string Language { get { return Chinese ? "English" : "中文"; } }

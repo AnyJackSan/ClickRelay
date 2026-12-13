@@ -95,7 +95,7 @@ namespace ClickRelay {
             stop.ThrowIfCancellationRequested();
             ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
             var request=(HttpWebRequest)WebRequest.Create(Source);
-            request.UserAgent="ClickRelay/0.3.1";
+            request.UserAgent="ClickRelay/0.3.2";
             request.Timeout=30000;request.ReadWriteTimeout=30000;
             request.MaximumAutomaticRedirections=5;
             using(stop.Register(request.Abort)) {

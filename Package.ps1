@@ -15,6 +15,7 @@ $files = [ordered]@{
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
     'README.zh-CN.md' = 'README.zh-CN.md'
+    'CHANGELOG.md' = 'CHANGELOG.md'
     'vendor/THIRD-PARTY.txt' = 'vendor\THIRD-PARTY.txt'
     'vendor/ViGEmClient-LICENSE.txt' = 'vendor\ViGEmClient-LICENSE.txt'
     'docs/en.png' = 'docs\en.png'

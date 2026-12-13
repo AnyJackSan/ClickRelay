@@ -1,0 +1,41 @@
+# 更新日志 / Changelog
+
+## v0.3.2 · 2026-12-13
+
+[下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.2/ClickRelay-v0.3.2-win-x64.zip) · [v0.3.1 → v0.3.2](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.1...v0.3.2)
+
+### 中文
+
+- **切换规则更快了。** 键鼠和手柄各自保留按键列表。切换时只更新选中的键，新增规则也不用重画整个列表。
+- **修复规则显示空白。** 鼠标移过列表时，有时一行只剩设备名，按键映射、模式、间隔或状态会消失。原因是第一列刷新时擦掉了旁边几列，保存的规则没有丢失。
+- **默认使用「键盘 / 鼠标」。** 打开窗口或点「新增」后，点「识别」就能按键盘键或鼠标侧键。只保存过手柄规则时，右侧先显示键鼠草稿，原来的手柄规则和勾选状态不变。
+- **可以把按键映射到键盘。** 例如，`Q → E` 选「映射」时，按下 Q 就按下 E，松开 Q 也会松开 E。要连发可以选「按住」或「切换」。鼠标侧键和手柄也能触发键盘按键。只输出键盘或鼠标时不需要虚拟手柄驱动。
+
+**升级前**请保存规则、退出旧版，备份 `settings.xml` 和 `language.txt`（如有）。新版可以读取 v0.3.1 的配置。保存含键盘输出或「映射」模式的规则后，v0.3.1 无法读取这份新配置。
+
+### English
+
+- **Faster rule switching.** ClickRelay keeps separate key lists for desktop devices and gamepads. Switching rules now changes the selection instead of rebuilding both menus. Adding a rule appends just one row.
+- **Fixed blank cells.** Moving the pointer over a row could leave only the device name visible. Repainting the first column had erased neighboring cells on screen. The saved rules were intact.
+- **Keyboard / Mouse is the default** at startup and when you add a rule. Click **Detect** and press a key or a mouse side button. If you only have gamepad rules, the editor opens with a draft and leaves your rules and checkboxes unchanged.
+- **Keyboard output and one-to-one remapping.** With `Q → E` in **Map** mode, E stays down until you release Q. Choose **Hold** or **Toggle** for repeats. Mouse buttons and gamepads can also trigger keystrokes. Keyboard and mouse outputs need no virtual gamepad driver.
+
+**Before upgrading**, save your rules, exit ClickRelay and back up `settings.xml` and `language.txt` if present. This version reads v0.3.1 settings. Once you save rules with keyboard outputs or **Map** mode, v0.3.1 can no longer open that file.
+
+### 切换耗时 / Rule switching
+
+同一台电脑、同一组四条规则，每项切换 12 次，取中位数。下表对比的是修复前后的本机构建，并非两次公开发布的版本。
+
+Median of 12 switches per case on the same PC, using four rules. These are local builds before and after the fix, not two public releases.
+
+| 场景 / Scenario | 修复前 / Before | 修复后 / After |
+| --- | ---: | ---: |
+| 键盘 ↔ 鼠标 / Keyboard ↔ mouse | 292 ms | 7 ms |
+| 手柄 1 ↔ 手柄 2 / Pad 1 ↔ Pad 2 | 208 ms | 14 ms |
+| 手柄 ↔ 键鼠 / Gamepad ↔ keyboard or mouse | 240 ms | 25 ms |
+
+另测了 300 次切换。局部重绘测试中，8 个被检查的单元格从 7 个空白降到 0 个。
+
+A separate run covered 300 switches. In the partial repaint test, blank cells dropped from 7 of 8 to 0 of 8.
+
+[测试方法 / Test instructions](docs/build.md)

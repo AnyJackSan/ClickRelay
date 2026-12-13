@@ -26,7 +26,7 @@ namespace ClickRelay {
         }
         readonly int[] widths = { 96,130,59,72,89 };
         public RuleList() {
-            SetStyle(ControlStyles.OptimizedDoubleBuffer,true);
+            DoubleBuffered=true;
             View=View.Details; FullRowSelect=true; MultiSelect=false; HideSelection=false;
             CheckBoxes=true; HeaderStyle=ColumnHeaderStyle.None; BorderStyle=BorderStyle.None;
             Font=Ui.Body; OwnerDraw=true; ShowItemToolTips=true; AccessibleName=L.Rules;
@@ -51,19 +51,23 @@ namespace ClickRelay {
             }
         }
         void DrawCell(object sender,DrawListViewSubItemEventArgs e) {
-            Graphics g=e.Graphics;Rectangle r=e.Bounds;int cy=r.Y+r.Height/2;
+            // Native ListView can repaint only column zero on hover. Its reported
+            // bounds may cover the row; never erase any other cell from here.
+            Graphics g=e.Graphics;
+            Rectangle r=e.Bounds;
             int col=e.ColumnIndex;
-            if(col==0) {
-                r.X=0; r.Width=Columns[0].Width;
-                Rectangle row=new Rectangle(0,r.Top,ClientSize.Width,r.Height);
-                if(e.Item.Selected) {
-                    using(Brush fill=new SolidBrush(Ui.Tint)) g.FillRectangle(fill,row);
-                    using(Brush line=new SolidBrush(Ui.Accent)) g.FillRectangle(line,0,r.Top,Ui.U(3),r.Height);
-                } else {
-                    g.FillRectangle(Brushes.White,row);
-                    g.DrawLine(Pens.WhiteSmoke,0,r.Bottom-1,row.Right,r.Bottom-1);
-                }
+            if(col==0) { r.X=0; r.Width=Columns[0].Width; }
+            else if(col==Columns.Count-1) r.Width=Math.Max(0,ClientSize.Width-r.X);
+            if(r.Width<=0 || r.Height<=0) return;
+            bool selected=e.Item.Selected;
+            if(selected) {
+                using(Brush fill=new SolidBrush(Ui.Tint)) g.FillRectangle(fill,r);
+                if(col==0) using(Brush line=new SolidBrush(Ui.Accent)) g.FillRectangle(line,r.X,r.Y,Ui.U(3),r.Height);
+            } else {
+                g.FillRectangle(Brushes.White,r);
+                g.DrawLine(Pens.WhiteSmoke,r.Left,r.Bottom-1,r.Right-1,r.Bottom-1);
             }
+            int cy=r.Y+r.Height/2;
             Color ink=e.Item.Checked?Ui.Ink:Ui.Muted;
             string s=e.SubItem.Text;
             r.X+=Ui.U(4);r.Width-=Ui.U(4);
@@ -79,9 +83,9 @@ namespace ClickRelay {
                     bool ascii=pair[i].Length>0&&pair[i][0]<128;
                     Font f=ascii?Ui.Key:Ui.Small;
                     int w=TextRenderer.MeasureText(g,pair[i],f,Size.Empty,TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width;
-                    w=Math.Max(Ui.U(25),Math.Min(Ui.U(55),w+Ui.U(9)));
+                    w=Math.Max(Ui.U(25),Math.Min((r.Width-Ui.U(20))/2,w+Ui.U(9)));
                     Rectangle chip=new Rectangle(tx,cy-Ui.U(11),w,Ui.U(22));
-                    Ui.Round(g,chip,Ui.U(4),e.Item.Selected?Color.White:Ui.Soft,Color.Empty);
+                    Ui.Round(g,chip,Ui.U(4),selected?Color.White:Ui.Soft,Color.Empty);
                     Ui.Text(g,pair[i],f,i==1&&e.Item.Checked?Ui.Accent:ink,chip,true);
                     tx+=w;
                     if(i==0){Ui.Symbol(g,"arrow",tx+Ui.U(10),cy,Ui.Muted,14);tx+=Ui.U(20);}

@@ -50,7 +50,7 @@ namespace ClickRelay {
             using(PadLane lane=new PadLane(0)) {
                 lane.Armed=true;
                 lane.Pulses.Add(new Pulse(0,Rule(0,"A","B",60,10,0,false),zero));
-                lane.MouseRules.Add(new DesktopRule(1,new Settings{InputDevice="XInput:0",Trigger="Pad:B",Output="Left"},delegate(string button,bool down){}));
+                lane.DesktopRules.Add(new DesktopRule(1,new Settings{InputDevice="XInput:0",Trigger="Pad:B",Output="Left"},delegate(string button,bool down){}));
                 Check(lane.Compose(both,0).Buttons==0x2000,"mixed mouse suppression must not erase another rule's gamepad output");
             }
             Pulse p=new Pulse(0,Rule(0,"A","Same",50,10,1,true),both);
@@ -75,10 +75,24 @@ namespace ClickRelay {
             try {
                 UnitTests();
                 for(int i=0;i<4;i++) { PadReport s; Check(!Gamepads.Read(i,out s),"Dual input/output test requires all four XInput slots free."); }
+                int key1=0,key2=0;
                 using(VirtualPad one=new VirtualPad())
                 using(VirtualPad two=new VirtualPad())
-                using(MultiRouter router=new MultiRouter()) {
+                using(MultiRouter router=new MultiRouter(delegate(string output,bool down) {
+                    if(output=="VK:74") Interlocked.Add(ref key1,down?1:-1);
+                    else if(output=="VK:75") Interlocked.Add(ref key2,down?1:-1);
+                    else throw new InvalidOperationException("Unexpected desktop output");
+                })) {
                     int a=one.UserIndex,b=two.UserIndex;
+                    Profiles keyboardOnly=new Profiles();
+                    keyboardOnly.Rules.Add(new Settings{InputDevice="XInput:"+a,Trigger="Pad:RT",Output="VK:74",MapMode=true});
+                    router.Arm(keyboardOnly);
+                    Check(router.View().Outputs[a]==-1,"keyboard output allocated a virtual pad");
+                    one.Send(new PadReport{RightTrigger=210});
+                    Check(Until(delegate { return Volatile.Read(ref key1)==1; },500),"keyboard-only press");
+                    one.Send(new PadReport());
+                    Check(Until(delegate { return Volatile.Read(ref key1)==0; },500),"keyboard-only release");
+                    log.AppendLine("PASS: controller to keyboard uses no virtual output slot (test sink).");
                     Profiles cfg=new Profiles();
                     cfg.Rules.Add(Rule(a,"RT","X",100,32,0,true));
                     cfg.Rules.Add(Rule(a,"RB","Same",74,29,3,false));
@@ -127,12 +141,24 @@ namespace ClickRelay {
                     Check(router.View().Outputs[a]==x && router.View().Outputs[b]==y,"stable virtual indices across re-arm");
                     one.Send(first); two.Send(second);
                     Check(Until(delegate { return router.View().ActiveCount==4; },350),"all four running");
+                    router.Pause(); one.Send(new PadReport()); two.Send(new PadReport());
+                    Check(Until(delegate { return Read(x).Same(new PadReport()) && Read(y).Same(new PadReport()); },300),"release before key test");
+                    cfg.Rules.Add(new Settings { InputDevice="XInput:"+a,Trigger="Pad:RT",Output="VK:74",MapMode=true });
+                    cfg.Rules.Add(new Settings { InputDevice="XInput:"+b,Trigger="Pad:RT",Output="VK:75",MapMode=true });
+                    router.Arm(cfg);
+                    one.Send(first);
+                    Check(Until(delegate { return Volatile.Read(ref key1)==1; },500) && Volatile.Read(ref key2)==0,"only RT1 maps to J");
+                    two.Send(second);
+                    Check(Until(delegate { return Volatile.Read(ref key2)==1; },500),"RT2 maps to K");
                     one.Dispose();
                     Check(Until(delegate { return router.View().Lost[a] && Read(x).Same(new PadReport()); },800),"disconnected source neutralized");
+                    Check(Until(delegate { return Volatile.Read(ref key1)==0; },500) && Volatile.Read(ref key2)==1,"disconnect releases only J");
                     before=router.View().Rows[2].Count;
                     Check(Until(delegate { return router.View().Rows[2].Count>before && router.View().Rows[2].Armed; },500),"other device keeps running");
                     router.Pause(); two.Send(new PadReport());
                     Check(Until(delegate { return Read(y).Same(new PadReport()); },300),"all-stop");
+                    Check(Until(delegate { return Volatile.Read(ref key2)==0; },500),"pause releases K");
+                    log.AppendLine("PASS: RT1 -> J, RT2 -> K (test sink), per-pad release on disconnect/pause.");
                     log.AppendLine("PASS: multi-key, separate RT mappings, isolation, unchanged controls, bounded sequences, hold, toggle, pause/resume, disconnect isolation.");
                 }
                 Check(Until(delegate { for(int i=0;i<4;i++) { PadReport r; if(Gamepads.Read(i,out r)) return false; } return true; },1500),"all temporary pads removed");

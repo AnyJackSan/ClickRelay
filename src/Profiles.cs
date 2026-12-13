@@ -32,12 +32,14 @@ namespace ClickRelay {
                     p.Rules.Add(old);
                 } else p=(Profiles)new XmlSerializer(typeof(Profiles)).Deserialize(reader);
             }
-            if(p.Version!=4) throw new InvalidDataException(L.InvalidVersion);
+            if(p.Version!=4 && p.Version!=5) throw new InvalidDataException(L.InvalidVersion);
             p.Validate();
             return p;
         }
         public void Save(string path) {
             Validate();
+            // Old builds must not interpret a held mapping as an unlimited repeat.
+            Version=Rules.Exists(s=>s.MapMode || KeyboardKeys.Supports(s.Output)) ? 5 : 4;
             string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 using(FileStream f=File.Open(temp,FileMode.CreateNew,FileAccess.Write))
@@ -53,7 +55,9 @@ namespace ClickRelay {
             int id=Gamepads.SourceIndex(s.InputDevice);
             bool pad=id>=0 && s.InputDevice=="XInput:"+id && Gamepads.ValidKey(s.Trigger);
             if(!mouse && !keyboard && !pad) throw new ArgumentException(L.InvalidTrigger);
-            if(s.Output!="Left" && s.Output!="Right" && s.Output!="Middle" && !(pad && (s.Output=="Pad:Same" || Gamepads.ValidKey(s.Output)))) throw new ArgumentException(L.InvalidOutput);
+            if(s.Output!="Left" && s.Output!="Right" && s.Output!="Middle" && !KeyboardKeys.Supports(s.Output) && !(pad && (s.Output=="Pad:Same" || Gamepads.ValidKey(s.Output)))) throw new ArgumentException(L.InvalidOutput);
+            if(s.MapMode && s.ToggleMode) throw new ArgumentException(L.InvalidMode);
+            if(s.SameKey) s.SuppressTrigger=true;
             if(s.IntervalMs<10 || s.IntervalMs>10000 || s.PressMs<1 || s.PressMs>=s.IntervalMs || s.PressMs>1000)
                 throw new ArgumentException(L.InvalidTime);
             if(s.Limit<0 || s.Limit>10000000) throw new ArgumentException(L.InvalidCount);
