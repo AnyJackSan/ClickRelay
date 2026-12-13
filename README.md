@@ -1,16 +1,20 @@
 # ClickRelay
 
-[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.1/ClickRelay-v0.3.1-win-x64.zip) · [简体中文](README.zh-CN.md)
+ClickRelay is a Windows auto-clicker for keyboards, mice and gamepads. Run several devices at once, with a separate trigger, output, interval and repeat count for each rule. Hold a button to repeat or tap it to toggle.
 
-Hold the Back button on your mouse to repeat left clicks. Let go to stop.
+[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.1/ClickRelay-v0.3.1-win-x64.zip) · [简体中文](README.zh-CN.md) · [Still image](docs/en.png)
 
-Extract the ZIP, open `ClickRelay.exe` and press F8. Move the pointer over **Test clicks** in the bottom right. Hold the side button and watch the counter. If you prefer the Forward button, choose **Side 2**.
+Extract the ZIP and run `ClickRelay.exe`. **F8** enables or pauses checked rules. **F12** stops all repeats.
 
-![A mouse side button and two gamepads in ClickRelay](docs/en.png)
+![Eight-second demo: a mouse side button repeats left clicks, F triggers five right clicks, and two pads repeat X and Y independently. Simulated inputs, sped up.](docs/demo-en.gif)
 
-For a keyboard shortcut, select **Keyboard**, click **Detect** and press the key. In **Hold** mode, releasing it stops the clicks. In **Toggle** mode, press once to start and again to stop.
+## Set up a shortcut
 
-F8 toggles all checked rules. Editing a rule pauses them, so press F8 again when you're done. F12 stops all repeats immediately.
+The default rule is `Side 1 → Left`. Press F8, move the pointer over **Test clicks** in the bottom right and hold the Back button. Watch the counter go up.
+
+To try the `F → Right` rule in the demo, click **Add** and select **Keyboard**. Click **Detect** and press F. Set **Output** to **Right click**, **Mode** to **Toggle** and **Count** to 5. Now a single tap of F triggers five right clicks.
+
+Editing pauses all repeats. Press F8 again to enable the checked rules together.
 
 ## Same trigger, different players
 

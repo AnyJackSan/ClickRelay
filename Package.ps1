@@ -19,6 +19,8 @@ $files = [ordered]@{
     'vendor/ViGEmClient-LICENSE.txt' = 'vendor\ViGEmClient-LICENSE.txt'
     'docs/en.png' = 'docs\en.png'
     'docs/zh-CN.png' = 'docs\zh-CN.png'
+    'docs/demo-en.gif' = 'docs\demo-en.gif'
+    'docs/demo-zh-CN.gif' = 'docs\demo-zh-CN.gif'
     'docs/build.md' = 'docs\build.md'
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

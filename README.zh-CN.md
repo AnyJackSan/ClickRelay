@@ -1,16 +1,20 @@
 # ClickRelay
 
-[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.1/ClickRelay-v0.3.1-win-x64.zip) · [English](README.md)
+ClickRelay 是 Windows 上的多设备连点器，键盘、鼠标和手柄可以同时用。每条规则都能自定义触发键、输出键、连点间隔和次数，也能选择按住连点或按一下切换。
 
-按住鼠标侧面的后退键，左键就会连点，松手就停。
+[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.1/ClickRelay-v0.3.1-win-x64.zip) · [English](README.md) · [静态截图](docs/zh-CN.png)
 
-解压后打开 `ClickRelay.exe`，按一下 F8。把光标移到窗口右下角的「鼠标测试」，按住侧键，看计数有没有增加。用前进键更顺手的话，把触发键改成「侧键 2」。
+解压后运行 `ClickRelay.exe`。**F8** 启用或暂停勾选的规则，**F12** 停止全部连发。
 
-![鼠标侧键和两只手柄的连发设置](docs/zh-CN.png)
+![8 秒演示：按住鼠标侧键连点左键，按 F 连点 5 次右键，两只手柄分别连发 X 和 Y。模拟输入，加速播放。](docs/demo-zh-CN.gif)
 
-想用键盘控制连点，在「设备」里选「键盘」，点「识别」，再按一下想用的键。默认要一直按着。改成「切换」后，按一下开始，再按一下停。
+## 自定义按键
 
-F8 启用或暂停打勾的规则。改规则时连发会暂停，改完记得再按一次 F8。要立刻停掉所有连发，按 F12。
+默认规则是 `鼠标侧键 1 → 左键`。按 F8，把指针移到右下角的「鼠标测试」，按住后退侧键就能看到计数增加。
+
+图里的 `F → 右键` 是另一条规则。点「新增」，设备选「键盘」，点「识别」后按 F。输出选「鼠标右键」，模式选「切换」，次数填 5。这样按一次 F，右键就点 5 次。
+
+改规则时，连发会暂停。改完再按 F8，勾选的规则一起生效。
 
 ## 两只手柄都用 RT，怎么分开设？
 
