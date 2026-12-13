@@ -1,48 +1,35 @@
-<p align="center"><img src="src/Artwork/ClickMark.png" width="84" alt="ClickRelay 图标"></p>
-<h1 align="center">ClickRelay · 连点助手</h1>
-<p align="center">Windows x64 便携式鼠标连点与手柄连发工具</p>
-<p align="center"><a href="https://github.com/AnyJackSan/ClickRelay/releases/latest">下载最新版</a> · <a href="README.md">English</a> · <a href="LICENSE">MIT</a></p>
+# ClickRelay
 
-按住鼠标侧键连点左键，用键盘按键触发鼠标点击，或者让两只手柄分别连发不同按键。每条规则都能单独设置触发方式、速度与次数。
+[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.1/ClickRelay-v0.3.1-win-x64.zip) · [English](README.md)
 
-![ClickRelay 中文界面，含鼠标和两只手柄的示例规则](docs/zh-CN.png)
+按住鼠标侧面的后退键，左键就会连点，松手就停。
 
-## 快速上手
+解压后打开 `ClickRelay.exe`，按一下 F8。把光标移到窗口右下角的「鼠标测试」，按住侧键，看计数有没有增加。用前进键更顺手的话，把触发键改成「侧键 2」。
 
-1. 从[发布页](https://github.com/AnyJackSan/ClickRelay/releases/tag/v0.3)下载 **ClickRelay-v0.3-win-x64.zip**，完整解压到可写文件夹，双击 **ClickRelay.exe**。
-2. 首次启动默认是 **鼠标侧键 1 → 左键**。按 **F8**，把指针移到「鼠标测试」，按住后退侧键即可查看连点次数，松开停止。
-3. 点「新增」添加规则，选择设备后点「识别」或手动选择触发键，再选输出键。「按住」松开即停；「切换」再按一次停止。
-4. 勾选要运行的规则，**F8** 启用或暂停，**F12** 停止全部。编辑规则会暂停连发。「保存」或启用时写入程序目录下的 `settings.xml`。
+![鼠标侧键和两只手柄的连发设置](docs/zh-CN.png)
 
-程序默认暂停。首次打开跟随 Windows 显示语言，点「English」或「中文」即可切换，无需重启。选择会保存在 `language.txt`。要沿用兼容的旧版规则，退出程序后将原来的 `settings.xml` 复制到新目录即可。
+想用键盘控制连点，在「设备」里选「键盘」，点「识别」，再按一下想用的键。默认要一直按着。改成「切换」后，按一下开始，再按一下停。
 
-## 两只手柄同时使用
+F8 启用或暂停打勾的规则。改规则时连发会暂停，改完记得再按一次 F8。要立刻停掉所有连发，按 F12。
 
-先接好两只 XInput 手柄，点「刷新设备」，分别按键，在底栏核对编号。可给同一只手柄新增多条规则，也可点「复制到手柄 2」后再修改。例如：
+## 两只手柄都用 RT，怎么分开设？
 
-| 输入设备 | 触发 → 输出 | 方式 | 间隔 |
-|---|---|---|---|
-| 手柄 1 | RB → RB | 按住 | 80 ms |
-| 手柄 1 | RT → X | 切换 | 100 ms |
-| 手柄 2 | RT → Y | 按住 | 120 ms |
+先接好两只 XInput 手柄，点「刷新设备」。在两只手柄上各按一下键，看看窗口底部显示的编号。
 
-- **输出手柄按键需要另装 [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases)**。压缩包仅含客户端 DLL，不含驱动，程序不会自动安装驱动。该驱动上游项目已停止维护。只输出鼠标点击无需安装。
-- 在游戏里为每位玩家指定窗口底部显示的**虚拟手柄**。两路输入和两路虚拟输出占满四个 XInput 插槽。程序不会隐藏实体手柄；若游戏同时读取实体与虚拟设备，可能重复触发。
-- 「屏蔽原键」只在虚拟手柄上过滤原触发键，其他按键与摇杆正常转发。一只手柄断开只停止该设备的规则，重连后请核对编号并重新启用。
-- 次数填 0 表示不限。按下时长须短于间隔。游戏漏按时，可尝试间隔 100 ms、按下 30 ms。
+比如一号玩家按 RT 连发 X，二号玩家按 RT 连发 Y。先给手柄 1 设一条 `RT → X`，点「复制到手柄 2」，把新一行的输出键改成 Y。
 
-## 编译与测试
+同一只手柄也能设好几个键。选回手柄 1 那一行，点「新增」，触发键选 RB，输出选「同一按键」。现在按住 RB 就能连发 RB。
 
-使用 Windows x64、.NET Framework 4.8 和 PowerShell。在仓库根目录执行 `.\src\Build.ps1`，构建脚本使用系统自带的 .NET Framework 编译器，自动从 NuGet 获取并校验[指定版本的客户端](vendor/THIRD-PARTY.txt)。使用 `.\src\Build.ps1 -Offline` 跳过获取客户端；`.\Package.ps1` 按固定文件清单生成便携压缩包与 SHA-256 校验文件。
+按 F8 后，窗口底部会显示每只手柄对应的虚拟编号。比如显示 `手柄 1 → 虚拟 #3`，就在游戏里给一号玩家选 3 号手柄。游戏如果同时读取实体和虚拟手柄，按一次可能算两次。「屏蔽原键」只管虚拟手柄，不能隐藏实体手柄。
 
-程序生成在 `artifacts\bin`。请在干净的测试目录运行以下可选测试。报告写入指定文件或预览图旁。
+两只实体手柄加两只虚拟手柄，正好用完 XInput 的四个位置。一只掉线不影响另一只。重连后先核对编号，再重新启用。
 
-| 参数 | 测试内容 |
-|---|---|
-| `--self-test result.txt` | 计时、释放、切换与路由 |
-| `--ui-check preview.png` | 双语界面与规则编辑，不启用全局监听 |
-| `--gamepad-test pads.txt` | 临时创建四只虚拟手柄，需要 ViGEmBus 和四个空闲插槽 |
+## 第一次用手柄连发
 
-## 许可
+如果电脑上没装 [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)，启用手柄按键输出时，ClickRelay 会从原项目下载并校验安装包。Windows 询问是否允许安装时，确认发布者是 Nefarius Software Solutions e.U. 后点「是」。驱动项目已停止维护。只连点鼠标用不到这个驱动，拿手柄当鼠标开关也一样。
 
-项目采用 [MIT 许可](LICENSE)。随包分发的 [ViGEmClient](vendor/ViGEmClient-LICENSE.txt) 保留其独立 MIT 许可。
+游戏偶尔漏按，可以把间隔设成 100 ms，按下时长设成 30 ms 试试。按下时长要比间隔短。次数填 0 就不限次数。
+
+点「保存」或按 F8 启用时，程序会把规则写到同目录。换版本前先退出程序，把旧目录的 `settings.xml` 拷过去就能沿用原来的规则。语言跟随系统，也可以在窗口顶部切换，选择记在 `language.txt` 里。
+
+[编译和测试](docs/build.md) · [MIT](LICENSE) · [ViGEmClient 许可](vendor/ViGEmClient-LICENSE.txt)

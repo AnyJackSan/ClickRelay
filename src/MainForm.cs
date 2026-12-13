@@ -5,10 +5,11 @@ using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 
 namespace ClickRelay {
     public sealed class MainForm : Form {
-        public const string WindowTitle="ClickRelay  v0.3";
+        public const string WindowTitle="ClickRelay  v0.3.1";
         readonly string settingsPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings.xml");
         readonly MultiRouter router=new MultiRouter();
         readonly bool preview;
@@ -32,6 +33,11 @@ namespace ClickRelay {
         readonly Timer captureTimer=new Timer();
         readonly Icon appIcon,trayIcon;
         Profiles profile;
+        DriverSetup setup;
+        System.Threading.CancellationTokenSource setupStop;
+        void StopPendingEnable() {
+            if(setupStop!=null)setupStop.Cancel();
+        }
         bool loading,building,recording,dirty,broken,ready,applied;
         int selected=-1;
         string releaseKey,warning;
@@ -321,6 +327,7 @@ namespace ClickRelay {
         }
         void Changed(object sender,EventArgs e) { if(!loading) ApplyEditor(); }
         void InvalidateRun() {
+            StopPendingEnable();
             StopCapture();
             if(!broken) warning=null;
             if(router.Enabled) { router.Pause(); Flash(L.Changed); }
@@ -380,18 +387,51 @@ namespace ClickRelay {
             catch(Exception ex) { warning=ex.Message; }
             RefreshStatus();
         }
+        void ArmRules() {
+            router.Arm(profile); applied=true; warning=flash=null;
+            Scan(); loading=true;
+            try { string id=DeviceId; LoadDevices(id); } finally { loading=false; }
+        }
+        async void InstallAndRetry() {
+            applied=false;warning=flash=null;
+            var driver=new DriverSetup();
+            var stop=new System.Threading.CancellationTokenSource();
+            setup=driver;setupStop=stop;
+            enable.Enabled=false;RefreshStatus();
+            try {
+                // No hooks or UI work on the setup thread. Retry the original
+                // request once, only if the user hasn't stopped or changed it.
+                SetupResult result=await Task.Run(()=>driver.Ensure(stop.Token));
+                if(released||stop.IsCancellationRequested)return;
+                if(result==SetupResult.Ready)ArmRules();
+                else if(result==SetupResult.Restart)warning=L.DriverRestart;
+                else if(result==SetupResult.Cancelled)Flash(L.DriverCancelled);
+                else warning=L.SetupUnavailable;
+            } catch(Exception ex) {
+                if(!released&&!stop.IsCancellationRequested)warning=ex.Message;
+            } finally {
+                setupStop=null;setup=null;stop.Dispose();
+                if(!released){enable.Enabled=true;RefreshStatus();}
+            }
+        }
         void Toggle() {
+            if(setup!=null)return;
             if(router.Enabled) { StopAll(); return; }
             StopCapture();
             try {
                 if(!preview && (mouseHook==IntPtr.Zero || keyboardHook==IntPtr.Zero) && profile.Rules.Exists(r=>r.Included && !Gamepads.IsSource(r.InputDevice)))
                     throw new InvalidOperationException(L.HookError);
-                SaveCore(); router.Arm(profile); applied=true; warning=flash=null;
-                Scan(); loading=true; string id=DeviceId; LoadDevices(id); loading=false;
+                SaveCore();
+                try { ArmRules(); }
+                catch(MissingBusException) {
+                    if(preview)throw;
+                    InstallAndRetry();
+                }
             } catch(Exception ex) { warning=ex.Message; }
-            RefreshStatus();
+            if(!released)RefreshStatus();
         }
         void StopAll() {
+            StopPendingEnable();
             StopCapture(); router.Pause(); Flash(L.Stopped);
             RefreshStatus();
         }
@@ -399,11 +439,12 @@ namespace ClickRelay {
             MessageBox.Show(this,
                 L.Help1+
                 L.Help2+
-                L.Help3,
+                L.Help3+"\n\n"+L.DriverHelp,
                 L.GamepadHelp,MessageBoxButtons.OK,MessageBoxIcon.Information);
         }
         void StopCapture() { recording=false; captureTimer.Stop(); record.Symbol="scan";record.Text=L.Detect;record.Active=false; }
         void StartCapture() {
+            StopPendingEnable();
             if(recording) { StopCapture(); return; }
             if(selected<0) return;
             router.Pause(); warning=null;
@@ -516,7 +557,8 @@ namespace ClickRelay {
             badge.ForeColor=view.Enabled?Ui.Green:Ui.Muted;
             enable.Symbol=view.Enabled?"pause":"play"; enable.Active=view.Enabled;
             enable.Text=view.Enabled?L.Pause:L.Enable;
-            string message=recording?L.AwaitingTrigger:
+            string message=setup!=null&&!setupStop.IsCancellationRequested?L.DriverStatus(setup.Stage):
+                recording?L.AwaitingTrigger:
                 (warning??(view.Enabled?view.Notice:null)??(DateTime.UtcNow<flashEnd?flash:null));
             hint.Visible=message!=null;badge.Visible=message==null;
             if(message!=null) {
@@ -527,7 +569,7 @@ namespace ClickRelay {
         }
         void ClosingWindow(object sender,FormClosingEventArgs e) {
             if(preview) return;
-            router.Pause();
+            StopPendingEnable();router.Pause();
             if(dirty && !broken) {
                 var result=MessageBox.Show(this,L.SavePrompt,L.Exit,MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
                 if(result==DialogResult.Cancel) { e.Cancel=true; return; }
@@ -537,7 +579,7 @@ namespace ClickRelay {
         bool released;
         protected override void Dispose(bool disposing) {
             if(disposing && !released) {
-                released=true; ready=false;
+                released=true; ready=false;StopPendingEnable();
                 refresh.Dispose(); captureTimer.Dispose();
                 if(mouseHook!=IntPtr.Zero) Native.UnhookWindowsHookEx(mouseHook);
                 if(keyboardHook!=IntPtr.Zero) Native.UnhookWindowsHookEx(keyboardHook);
@@ -566,7 +608,15 @@ namespace ClickRelay {
                     if(L.Chinese!=original||form.DeviceId!=source||form.dirty!=changed)throw new Exception("Language round trip failed.");
                     if(form.appIcon.Width!=Ui.U(32)||form.trayIcon.Width!=Ui.U(16))
                         throw new Exception("Unexpected runtime icon sizes.");
+                    form.setup=new DriverSetup();
+                    form.setupStop=new System.Threading.CancellationTokenSource();
+                    form.StopAll();
+                    if(!form.setupStop.IsCancellationRequested)throw new Exception("Stop did not cancel pending enable.");
+                    form.setupStop.Dispose();
+                    form.setupStop=new System.Threading.CancellationTokenSource();
                     form.NewRule(); form.RefreshStatus();
+                    if(!form.setupStop.IsCancellationRequested)throw new Exception("Edit did not cancel pending enable.");
+                    form.setupStop.Dispose();form.setupStop=null;form.setup=null;
                     if(form.profile.Rules.Count<1) throw new Exception("Adding row failed.");
                     form.device.SelectedIndex=0;
                     Choose(form.key,"Pad:RB"); Choose(form.target,"Pad:Same");
@@ -611,7 +661,7 @@ namespace ClickRelay {
                     form.NewRule();form.RefreshStatus();
                     if(form.selected!=0||!form.device.Enabled||form.copy.Text!=L.CopyTo+(form.OtherPad()+1))throw new Exception("New rule from empty state failed.");
                 }
-                File.WriteAllText(path+".txt","PASS ("+(L.Chinese?"zh-CN":"en")+"): live language switch, draft preserved, runtime icons, add, device-specific copy, XML reload, select all/none/partial, hold/toggle, suppress, 12/0 count, timing clamp, mouse shortcut, delete, empty list, reset and layout render.");
+                File.WriteAllText(path+".txt","PASS ("+(L.Chinese?"zh-CN":"en")+"): pending setup stop/edit, live language switch, draft preserved, runtime icons, add, device-specific copy, XML reload, select all/none/partial, hold/toggle, suppress, 12/0 count, timing clamp, mouse shortcut, delete, empty list, reset and layout render.");
             } catch(Exception ex) { File.WriteAllText(path+".txt","FAIL: "+ex); Environment.ExitCode=1; }
         }
         void Snapshot(string path) {

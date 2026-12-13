@@ -19,7 +19,7 @@ $files = [ordered]@{
     'vendor/ViGEmClient-LICENSE.txt' = 'vendor\ViGEmClient-LICENSE.txt'
     'docs/en.png' = 'docs\en.png'
     'docs/zh-CN.png' = 'docs\zh-CN.png'
-    'src/Artwork/ClickMark.png' = 'src\Artwork\ClickMark.png'
+    'docs/build.md' = 'docs\build.md'
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $temp = Join-Path $dir ([guid]::NewGuid().ToString('N') + '.tmp')

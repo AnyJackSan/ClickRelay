@@ -1,5 +1,5 @@
 ﻿// SPDX-License-Identifier: MIT
-// XInput source + ViGEm virtual Xbox 360 output. No driver is installed by this app.
+// XInput source + ViGEm virtual Xbox 360 output. Setup is initiated by the GUI only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -99,13 +99,32 @@ namespace ClickRelay {
             string detail=code==0xE0000001 ? L.NoDriver : code==0xE0000002 ? L.SlotsFull : L.ErrorCode+code.ToString("X8");
             throw new InvalidOperationException(action+L.Failure+detail);
         }
+        internal static void CheckConnection(uint code) {
+            if(code==0xE0000001)throw new MissingBusException();
+            Check(code,L.ConnectDriver);
+        }
+        internal static bool BusReady() {
+            IntPtr probe=vigem_alloc();
+            if(probe==IntPtr.Zero)throw new InvalidOperationException(L.AllocationError);
+            bool connected=false;
+            try {
+                uint code=vigem_connect(probe);
+                if(code==0xE0000001)return false;
+                Check(code,L.ConnectDriver);
+                connected=true;
+                return true;
+            } finally {
+                if(connected)vigem_disconnect(probe);
+                vigem_free(probe);
+            }
+        }
         public VirtualPad() {
             UserIndex=-1;
             try {
                 try { client=vigem_alloc(); }
                 catch(DllNotFoundException) { throw new InvalidOperationException(L.MissingClient); }
                 if(client==IntPtr.Zero) throw new InvalidOperationException(L.AllocationError);
-                Check(vigem_connect(client),L.ConnectDriver);
+                CheckConnection(vigem_connect(client));
                 pad=vigem_target_x360_alloc(); if(pad==IntPtr.Zero) throw new InvalidOperationException(L.CreationError);
                 Check(vigem_target_add(client,pad),L.CreatePad);
                 uint index; Check(vigem_target_x360_get_user_index(client,pad,out index),L.ReadPad); UserIndex=(int)index;

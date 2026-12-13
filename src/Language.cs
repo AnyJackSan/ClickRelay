@@ -177,5 +177,21 @@ namespace ClickRelay {
         internal static string LangTip { get { return Chinese ? "Switch to English" : "切换到简体中文"; } }
         internal static string LangError { get { return Chinese ? "无法保存语言设置：" : "Cannot save language preference: "; } }
         internal static string MissingClient { get { return Chinese ? "请将 ViGEmClient.dll 放在程序目录中。" : "Place ViGEmClient.dll next to ClickRelay.exe."; } }
+        internal static string DriverHelp { get { return Chinese ? "手柄按键输出需要 ViGEmBus。缺少驱动时自动下载安装，请确认 Windows 管理员提示。" : "Gamepad output needs ViGEmBus. If missing, ClickRelay downloads it and requests Windows administrator approval."; } }
+        internal static string DriverStatus(SetupStage stage) {
+            switch(stage) {
+                case SetupStage.Downloading:return Chinese?"正在下载 ViGEmBus…":"Downloading ViGEmBus…";
+                case SetupStage.Verifying:return Chinese?"正在校验安装包…":"Verifying installer…";
+                case SetupStage.Installing:return Chinese?"正在安装 ViGEmBus…":"Installing ViGEmBus…";
+                case SetupStage.Waiting:return Chinese?"正在连接驱动…":"Connecting to driver…";
+                default:return Chinese?"正在检查 ViGEmBus…":"Checking ViGEmBus…";
+            }
+        }
+        internal static string DriverCancelled { get { return Chinese?"已取消安装，连发已暂停。":"Installation canceled. Rules paused."; } }
+        internal static string DriverRestart { get { return Chinese?"请重启 Windows 后再启用手柄。":"Restart Windows before enabling gamepad output."; } }
+        internal static string SetupUnavailable { get { return Chinese?"ViGEmBus 未就绪。请重启电脑，或检查驱动是否被禁用。":"ViGEmBus is unavailable. Restart Windows or check whether the driver is disabled."; } }
+        internal static string SetupFailed { get { return Chinese?"驱动安装失败，错误码 ":"Driver setup failed. Exit code: "; } }
+        internal static string BadDownload { get { return Chinese?"下载驱动失败，请检查网络后按 F8 重试。":"Driver download failed. Check the connection and retry with F8."; } }
+        internal static string BadInstaller { get { return Chinese?"驱动安装包校验失败，已阻止安装。":"Driver verification failed. Setup blocked."; } }
     }
 }

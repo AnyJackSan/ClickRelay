@@ -12,5 +12,12 @@ Native DLL SHA-256: 00303f99e1968d523fbd08a7c691d60d145b7335059ec593947841d124c1
 The NuGet package was verified against the official NuGet catalog SHA-512:
 iYJF1h8jsLGkHwHYLK5awxWBgfSRhHSsmvXZ3pUtzmnLE3aaizuq7AFf1GdHj1ysvQAZT7j0R0QFNN4Wg2T3fg==
 
-The ViGEm project has been retired upstream. ClickRelay uses a separate ViGEmBus
-driver for controller output; it does not install drivers.
+ViGEmBus 1.22.0 (driver; upstream project retired)
+Not included in the ZIP. Only a connected gamepad rule that outputs
+gamepad buttons can request setup. If the driver is missing, ClickRelay
+downloads the official installer and checks its hash and Authenticode
+signature before requesting Windows elevation.
+Release: https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0
+Installer SHA-256: 89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a
+Installer options and checksum source:
+https://github.com/microsoft/winget-pkgs/blob/master/manifests/v/ViGEm/ViGEmBus/1.22.0/ViGEm.ViGEmBus.installer.yaml
