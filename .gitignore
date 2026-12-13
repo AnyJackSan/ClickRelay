@@ -1,0 +1,16 @@
+/artifacts/
+*.exe
+*.dll
+*.pdb
+*.nupkg
+*.zip
+*.tmp
+*.lnk
+settings.xml
+settings.ini
+language.txt
+.vs/
+.vscode/
+*.user
+Thumbs.db
+Desktop.ini

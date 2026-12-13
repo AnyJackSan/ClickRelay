@@ -1,0 +1,316 @@
+﻿// SPDX-License-Identifier: MIT
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+
+namespace ClickRelay {
+    // Each rule owns its own edge detector, phase, counter and deadline.
+    // A missed deadline never causes multiple transitions in the same XInput report.
+    sealed class Pulse {
+        internal readonly Settings Rule;
+        internal readonly int Row;
+        internal bool Active,Down,Held,WaitRelease;
+        internal long Count,Total;
+        long next,release;
+        internal Pulse(int row,Settings rule,PadReport initial) {
+            Row=row; Rule=rule.Copy(); WaitRelease=Gamepads.Pressed(initial,rule.Trigger);
+        }
+        internal void Stop() { Active=false; Down=false; }
+        internal void Tick(bool pressed,long now) {
+            if(WaitRelease) { WaitRelease=pressed; return; }
+            bool rise=pressed && !Held;
+            Held=pressed;
+            if(rise) {
+                if(Rule.ToggleMode && Active) { Stop(); return; }
+                Active=true; Down=false; Count=0; next=now;
+            }
+            if(!Rule.ToggleMode && !pressed) { Stop(); return; }
+            if(!Active) return;
+            if(Down) {
+                if(now>=release) {
+                    Down=false;
+                    if(Rule.Limit>0 && Count>=Rule.Limit) Active=false;
+                }
+                return;
+            }
+            if(now>=next) {
+                Down=true; Count++; Total++;
+                release=now+Rule.PressMs;
+                next=now+Rule.IntervalMs;
+            }
+        }
+    }
+
+    // Produce one complete report per source. Button ownership is resolved in
+    // two passes, so one rule's release/suppression cannot erase another's press.
+    sealed class PadLane : IDisposable {
+        internal readonly int Index;
+        internal readonly List<Pulse> Pulses=new List<Pulse>();
+        internal readonly List<DesktopRule> MouseRules=new List<DesktopRule>();
+        internal VirtualPad Output;
+        internal bool Armed,Lost;
+        internal string Fault;
+        internal PadReport Input,Last;
+        internal int VirtualIndex { get { return Output==null ? -1 : Output.UserIndex; } }
+        internal PadLane(int index) { Index=index; }
+        internal void Pause() {
+            Armed=false;
+            foreach(Pulse p in Pulses) p.Stop();
+            foreach(DesktopRule d in MouseRules) d.Controller.Disarm();
+        }
+        internal void ClearRules() {
+            Pause(); Pulses.Clear();
+            foreach(DesktopRule d in MouseRules) d.Dispose();
+            MouseRules.Clear();
+        }
+        internal PadReport Compose(PadReport source,long now) {
+            if(!Armed) return source;
+            PadReport result=source;
+            foreach(Pulse p in Pulses) {
+                Settings s=p.Rule;
+                p.Tick(Gamepads.Pressed(source,s.Trigger),now);
+                if(s.SuppressTrigger && s.Trigger!=s.Target) Gamepads.Set(ref result,s.Trigger,false);
+                if(p.Active || (p.Held && s.Trigger==s.Target)) Gamepads.Set(ref result,s.Target,false);
+            }
+            foreach(DesktopRule d in MouseRules) {
+                bool held=Gamepads.Pressed(source,d.Config.Trigger);
+                if(d.WaitRelease) d.WaitRelease=held;
+                else d.Controller.Process(d.Config.Trigger,held);
+                if(d.Config.SuppressTrigger) Gamepads.Set(ref result,d.Config.Trigger,false);
+            }
+            foreach(Pulse p in Pulses)
+                if(p.Down) Gamepads.Set(ref result,p.Rule.Target,true);
+            return result;
+        }
+        internal void Send(PadReport state) {
+            if(Output!=null && !Last.Same(state)) { Output.Send(state); Last=state; }
+        }
+        internal void Disconnect() {
+            Pause(); Lost=true; Input=new PadReport(); Send(Input);
+        }
+        public void Dispose() {
+            ClearRules();
+            if(Output!=null) { Output.Dispose(); Output=null; }
+        }
+    }
+
+    sealed class DesktopRule : IDisposable {
+        internal readonly int Row;
+        internal readonly Settings Config;
+        internal readonly TriggerController Controller;
+        internal readonly ClickEngine Engine;
+        internal bool WaitRelease;
+        internal DesktopRule(int row,Settings rule,Action<string,bool> emit) {
+            Row=row; Config=rule.Copy();
+            Engine=new ClickEngine(emit); Controller=new TriggerController(Engine); Controller.Arm(Config);
+        }
+        public void Dispose() { Controller.Disarm(); Engine.Dispose(); }
+    }
+
+    // When several rules feed one mouse button, only the last release sends UP.
+    sealed class MouseMixer {
+        readonly Dictionary<string,int> counts=new Dictionary<string,int>();
+        internal void Emit(string button,bool down) {
+            lock(counts) {
+                int value; counts.TryGetValue(button,out value);
+                if(down) {
+                    if(value==0) Native.Emit(button,true);
+                    counts[button]=value+1;
+                } else if(value>0) {
+                    if(value==1) Native.Emit(button,false);
+                    counts[button]=value-1;
+                }
+            }
+        }
+    }
+    sealed class RuleView {
+        internal bool Armed,Active;
+        internal long Count,Total;
+        internal string Error;
+    }
+    sealed class RoutingView {
+        internal readonly int[] Outputs={-1,-1,-1,-1};
+        internal readonly bool[] Lost=new bool[4];
+        internal readonly PadReport[] Input=new PadReport[4];
+        internal readonly Dictionary<int,RuleView> Rows=new Dictionary<int,RuleView>();
+        internal bool Enabled;
+        internal int ActiveCount;
+        internal string Notice;
+    }
+
+    sealed class MultiRouter : IDisposable {
+        readonly object gate=new object();
+        readonly SortedDictionary<int,PadLane> lanes=new SortedDictionary<int,PadLane>();
+        readonly List<DesktopRule> desktop=new List<DesktopRule>();
+        readonly MouseMixer mixer=new MouseMixer();
+        readonly ManualResetEvent quit=new ManualResetEvent(false);
+        readonly Stopwatch clock=Stopwatch.StartNew();
+        readonly Thread worker;
+        volatile bool enabled;
+        volatile DesktopRule[] hooks=new DesktopRule[0];
+        Func<string> message;
+        internal bool Enabled { get { return enabled; } }
+        internal MultiRouter() {
+            worker=new Thread(Pump){IsBackground=true,Name="XInput multi-controller router"};
+            worker.Start();
+        }
+        internal bool Input(string key,bool down) {
+            if(!enabled) return false;
+            bool hide=false;
+            foreach(DesktopRule d in hooks) hide|=d.Controller.Process(key,down);
+            return hide;
+        }
+        internal static bool IsVirtual(int index,RoutingView view) {
+            return index>=0 && Array.IndexOf(view.Outputs,index)>=0;
+        }
+        internal void Arm(Profiles profile) {
+            profile.Validate();
+            lock(gate) {
+                PauseLocked();
+                message=null;
+                var needed=new SortedDictionary<int,bool>();
+                var samples=new Dictionary<int,PadReport>();
+                var unavailable=new List<string>();
+                int ruleCount=0;
+                foreach(Settings s in profile.Rules) {
+                    if(!s.Included) continue;
+                    ruleCount++;
+                    int index=Gamepads.SourceIndex(s.InputDevice);
+                    if(index<0) continue;
+                    if(!needed.ContainsKey(index)) needed[index]=false;
+                    if(Gamepads.IsOutput(s.Output)) needed[index]=true;
+                }
+                if(ruleCount==0) throw new InvalidOperationException(L.NoRules);
+                // Keep existing outputs across pause/re-enable. Probe every source
+                // before creating any output, so a virtual device cannot become an input.
+                foreach(int id in new List<int>(lanes.Keys)) {
+                    PadLane old=lanes[id];
+                    if(!needed.ContainsKey(id) || needed[id]!=(old.Output!=null) || old.Fault!=null) {
+                        old.Dispose(); lanes.Remove(id);
+                    } else old.ClearRules();
+                }
+                foreach(DesktopRule d in desktop) d.Dispose();
+                desktop.Clear(); hooks=new DesktopRule[0];
+                foreach(int index in needed.Keys) {
+                    bool own=false;
+                    foreach(PadLane l in lanes.Values) if(l.VirtualIndex==index) own=true;
+                    PadReport initial;
+                    if(!own && Gamepads.Read(index,out initial)) samples.Add(index,initial);
+                    else unavailable.Add(L.Pad+(index+1));
+                }
+                try {
+                    int desktopCount=0;
+                    foreach(Settings s in profile.Rules) if(s.Included && Gamepads.SourceIndex(s.InputDevice)<0) desktopCount++;
+                    if(samples.Count==0 && desktopCount==0)
+                        throw new InvalidOperationException(L.NoInputPad);
+                    HashSet<int> used=new HashSet<int>(samples.Keys);
+                    foreach(PadLane l in lanes.Values) if(l.VirtualIndex>=0) used.Add(l.VirtualIndex);
+                    int occupied=0,required=0;
+                    for(int i=0;i<4;i++) { PadReport unused; if(Gamepads.Read(i,out unused)) occupied++; }
+                    foreach(int index in samples.Keys) if(needed[index] && !lanes.ContainsKey(index)) required++;
+                    if(occupied+required>4) throw new InvalidOperationException(L.SlotError);
+                    foreach(int index in needed.Keys) {
+                        if(!samples.ContainsKey(index)) {
+                            if(lanes.ContainsKey(index)) lanes[index].Disconnect();
+                            continue;
+                        }
+                        PadLane lane;
+                        if(!lanes.TryGetValue(index,out lane)) {
+                            lane=new PadLane(index); lanes.Add(index,lane);
+                            if(needed[index]) {
+                                lane.Output=new VirtualPad();
+                                if(lane.VirtualIndex<0 || lane.VirtualIndex>3 || !used.Add(lane.VirtualIndex))
+                                    throw new InvalidOperationException(L.SlotConflict);
+                            }
+                        }
+                        lane.Lost=false; lane.Input=samples[index];
+                    }
+                    for(int i=0;i<profile.Rules.Count;i++) {
+                        Settings s=profile.Rules[i]; if(!s.Included) continue;
+                        int index=Gamepads.SourceIndex(s.InputDevice);
+                        if(index<0) desktop.Add(new DesktopRule(i,s,mixer.Emit));
+                        else if(samples.ContainsKey(index)) {
+                            PadLane l=lanes[index];
+                            if(Gamepads.IsOutput(s.Output)) l.Pulses.Add(new Pulse(i,s,l.Input));
+                            else l.MouseRules.Add(new DesktopRule(i,s,mixer.Emit){WaitRelease=Gamepads.Pressed(l.Input,s.Trigger)});
+                        }
+                    }
+                    foreach(PadLane l in lanes.Values) l.Armed=!l.Lost;
+                    hooks=desktop.ToArray(); enabled=true;
+                    if(unavailable.Count>0) message=()=>string.Join(L.Separator,unavailable.ToArray())+L.Skipped;
+                } catch { ClearLocked(); throw; }
+            }
+        }
+
+        internal void Pause() { lock(gate) PauseLocked(); }
+        void PauseLocked() {
+            enabled=false;
+            foreach(DesktopRule d in desktop) d.Controller.Disarm();
+            foreach(PadLane l in lanes.Values) l.Pause();
+        }
+        void ClearLocked() {
+            PauseLocked(); hooks=new DesktopRule[0];
+            foreach(DesktopRule d in desktop) d.Dispose();
+            desktop.Clear();
+            foreach(PadLane l in lanes.Values) l.Dispose();
+            lanes.Clear(); message=null;
+        }
+        internal RoutingView View() {
+            lock(gate) {
+                RoutingView v=new RoutingView {Enabled=enabled,Notice=message==null?null:message()};
+                foreach(PadLane l in lanes.Values) {
+                    v.Outputs[l.Index]=l.VirtualIndex; v.Lost[l.Index]=l.Lost; v.Input[l.Index]=l.Input;
+                    foreach(Pulse p in l.Pulses) v.Rows[p.Row]=new RuleView{Armed=l.Armed,Active=p.Active,Count=p.Count,Total=p.Total,Error=l.Fault};
+                    foreach(DesktopRule d in l.MouseRules) v.Rows[d.Row]=DesktopView(d);
+                }
+                foreach(DesktopRule d in desktop) v.Rows[d.Row]=DesktopView(d);
+                foreach(RuleView r in v.Rows.Values) if(r.Active) v.ActiveCount++;
+                return v;
+            }
+        }
+        static RuleView DesktopView(DesktopRule d) {
+            return new RuleView{Armed=d.Controller.Enabled,Active=d.Engine.Running,Count=d.Engine.Count,Total=d.Engine.Total,Error=d.Engine.Error};
+        }
+        void Pump() {
+            int waitMs=20;
+            while(!quit.WaitOne(waitMs)) {
+                lock(gate) {
+                    waitMs=lanes.Count==0 ? 20 : 2;
+                    bool any=false;
+                    foreach(PadLane l in lanes.Values) {
+                        if(l.Lost || l.Fault!=null) continue;
+                        try {
+                            PadReport source;
+                            if(!Gamepads.Read(l.Index,out source)) {
+                                l.Disconnect();
+                                int lost=l.Index+1;
+                                message=()=>L.Pad+lost+L.Lost;
+                                continue;
+                            }
+                            l.Input=source;
+                            if(l.Armed || l.Output!=null) l.Send(l.Compose(source,clock.ElapsedMilliseconds));
+                            foreach(DesktopRule d in l.MouseRules) CheckMouse(d);
+                            any|=l.Armed;
+                        } catch(Exception ex) {
+                            l.Pause(); l.Fault=ex.Message;
+                            int paused=l.Index+1;string reason=ex.Message;
+                            message=()=>L.Pad+paused+L.PadPaused+reason;
+                            try { l.Send(new PadReport()); } catch { }
+                        }
+                    }
+                    foreach(DesktopRule d in desktop) { CheckMouse(d); any|=d.Controller.Enabled; }
+                    if(!any) enabled=false;
+                }
+            }
+        }
+        void CheckMouse(DesktopRule d) {
+            if(d.Controller.Enabled && d.Engine.Error!=null) { d.Controller.Disarm(); string error=d.Engine.Error;message=()=>error; }
+        }
+        public void Dispose() {
+            quit.Set(); worker.Join();
+            lock(gate) ClearLocked();
+            quit.Dispose();
+        }
+    }
+}

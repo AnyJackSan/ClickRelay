@@ -1,0 +1,16 @@
+ViGEmClient native SDK
+Source: https://github.com/nefarius/ViGEmClient
+License: MIT, see ViGEmClient-LICENSE.txt
+
+Distributed x64 ViGEmClient.dll was extracted, without modification, from:
+Official package: Nefarius.ViGEm.Client 1.21.256
+https://api.nuget.org/v3-flatcontainer/nefarius.vigem.client/1.21.256/nefarius.vigem.client.1.21.256.nupkg
+Assembly resource: costura64.vigemclient.dll
+Native DLL file version: 1.21.233.0
+Native DLL SHA-256: 00303f99e1968d523fbd08a7c691d60d145b7335059ec593947841d124c10875
+
+The NuGet package was verified against the official NuGet catalog SHA-512:
+iYJF1h8jsLGkHwHYLK5awxWBgfSRhHSsmvXZ3pUtzmnLE3aaizuq7AFf1GdHj1ysvQAZT7j0R0QFNN4Wg2T3fg==
+
+The ViGEm project has been retired upstream. ClickRelay uses a separate ViGEmBus
+driver for controller output; it does not install drivers.
