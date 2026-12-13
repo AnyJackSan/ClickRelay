@@ -105,7 +105,16 @@ namespace ClickRelay {
         internal static string HookError { get { return Chinese ? "键鼠监听未就绪，请重新打开程序。" : "Input hooks are unavailable. Restart ClickRelay."; } }
         internal static string Stopped { get { return Chinese ? "已停止" : "Stopped"; } }
         internal static string Help1 { get { return Chinese ? "先接入手柄，再点“刷新设备”。勾选规则后按 F8 启用，按 F12 全部停止。\n\n" : "Connect your gamepads and click Refresh. Check the rules you want to use. F8 enables or pauses them; F12 stops all repeats.\n\n"; } }
-        internal static string Help2 { get { return Chinese ? "窗口下方显示手柄编号与虚拟输出。请在游戏里为每位玩家选择对应的虚拟手柄，避免重复输入。\n\n" : "The bottom bar maps each input to its virtual output. Assign the corresponding virtual pad to each player in your game to avoid duplicate input.\n\n"; } }
+        internal static string MergePads { get { return Chinese ? "合并手柄" : "Merge pads"; } }
+        internal static string Merged { get { return Chinese ? " · 已合并" : " · Merged"; } }
+        internal static string Help2 { get { return Chinese ? "游戏多出一名玩家？装好 HidHide 后打开“合并手柄”，先按 F8，看到“已合并”再启动游戏。F8 暂停连发，F12 恢复实体手柄。\n\n" : "Seeing an extra player? With HidHide installed, turn on Merge pads and press F8. Wait for Merged before starting the game. F8 pauses repeats; F12 restores the physical pads.\n\n"; } }
+        internal static string MergeDevices { get { return Chinese ? "合并仅支持 1–2 个 USB 有线 Xbox 手柄。请断开其他手柄，关闭其他虚拟输出。" : "Merge supports one or two wired USB Xbox pads. Disconnect other controllers and virtual outputs."; } }
+        internal static string HideDriver { get { return Chinese ? "无法连接 HidHide。请确认已安装驱动，并关闭其配置窗口。" : "Cannot open HidHide. Check the driver and close the HidHide configuration window."; } }
+        internal static string GuardMissing { get { return Chinese ? "请将 ClickRelay.exe 和 ClickRelay.PadGuard.exe 放在同一个文件夹。" : "Keep ClickRelay.exe and ClickRelay.PadGuard.exe together."; } }
+        internal static string BusError { get { return Chinese ? "Xbox Synthetic Gamepad Bus 启动异常，已取消合并。请检查设备管理器。" : "Merge cancelled. Check Xbox Synthetic Gamepad Bus in Device Manager."; } }
+        internal static string HidePolicy { get { return Chinese ? "检测到已有的 HidHide 隐藏规则，未改动。请检查 HidHide 配置。" : "Existing HidHide settings conflict with merging. No changes made."; } }
+        internal static string MergeFailed { get { return Chinese ? "未能确认手柄已合并。请退出游戏，重新插拔 USB 手柄后再试。" : "Could not verify the merged output. Close the game and reconnect the USB controller."; } }
+        internal static string RestoreError { get { return Chinese ? "无法确认手柄已恢复。请打开 HidHide Configuration Client 检查设备隐藏状态。" : "Could not verify restoration. Check device hiding in HidHide Configuration Client."; } }
         internal static string Help3 { get { return Chinese ? "“屏蔽原键”只影响虚拟手柄。XInput 共 4 个位置，最多支持 2 路独立输入和输出。" : "Block original affects only the virtual gamepad. XInput has four slots, enough for two physical pads and two virtual outputs."; } }
         internal static string NoPad { get { return Chinese ? "手柄未连接" : "No gamepad connected"; } }
         internal static string Cancel { get { return Chinese ? "取消" : "Cancel"; } }
@@ -155,7 +164,7 @@ namespace ClickRelay {
         internal static string ConnectDriver { get { return Chinese ? "连接虚拟手柄驱动" : "Connect to ViGEmBus"; } }
         internal static string CreationError { get { return Chinese ? "无法创建虚拟手柄。" : "Cannot create a virtual controller."; } }
         internal static string CreatePad { get { return Chinese ? "创建虚拟 Xbox 360 手柄" : "Create virtual Xbox 360 pad"; } }
-        internal static string ReadPad { get { return Chinese ? "读取虚拟手柄编号" : "Read virtual pad number"; } }
+        internal static string UnverifiedSlot { get { return Chinese ? "无法确认虚拟手柄编号。请刷新设备后重试。" : "Could not identify the virtual controller. Refresh devices and try again."; } }
         internal static string NoSlot { get { return Chinese ? "没有可用的 XInput 输出编号。" : "No free XInput output slots."; } }
         internal static string NeutralError { get { return Chinese ? "虚拟手柄未能归中，编号 " : "Virtual pad failed to center. Slot "; } }
         internal static string Axes { get { return Chinese ? "，轴值 " : ", axes "; } }

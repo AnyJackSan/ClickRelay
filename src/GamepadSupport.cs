@@ -93,7 +93,6 @@ namespace ClickRelay {
         [DllImport("ViGEmClient.dll",CallingConvention=CallingConvention.Cdecl)] static extern uint vigem_target_remove(IntPtr client,IntPtr pad);
         [DllImport("ViGEmClient.dll",CallingConvention=CallingConvention.Cdecl)] static extern void vigem_target_free(IntPtr pad);
         [DllImport("ViGEmClient.dll",CallingConvention=CallingConvention.Cdecl)] static extern uint vigem_target_x360_update(IntPtr client,IntPtr pad,PadReport report);
-        [DllImport("ViGEmClient.dll",CallingConvention=CallingConvention.Cdecl)] static extern uint vigem_target_x360_get_user_index(IntPtr client,IntPtr pad,out uint index);
         static void Check(uint code,string action) {
             if(code==Success) return;
             string detail=code==0xE0000001 ? L.NoDriver : code==0xE0000002 ? L.SlotsFull : L.ErrorCode+code.ToString("X8");
@@ -118,6 +117,37 @@ namespace ClickRelay {
                 vigem_free(probe);
             }
         }
+        internal delegate bool ReadSlot(int index,out PadReport report);
+
+        // The bus can report player 1 even when XInput put this target in slot 2.
+        // Identify our output by its response, never by a free or centered slot alone.
+        internal static int Identify(int occupied,Action<PadReport> send,ReadSlot read,Action<int> wait) {
+            int found=-1;
+            PadReport sample;
+            for(int n=0;n<100 && found<0;n++) {
+                // Tiny stick-only changes also wake buses that coalesce the first zero.
+                PadReport marker=new PadReport { LX=(short)(1+(n/8)%2), RY=-2 };
+                if(n%8==0) send(marker);
+                wait(5);
+                for(int i=0;i<4;i++) {
+                    if((occupied & (1<<i))!=0 || !read(i,out sample) || !sample.Same(marker)) continue;
+                    if(found>=0) throw new InvalidOperationException(L.SlotConflict);
+                    found=i;
+                }
+            }
+            if(found<0) throw new InvalidOperationException(L.UnverifiedSlot);
+
+            PadReport neutral=new PadReport(),readback=new PadReport();
+            int good=0;
+            for(int n=0;n<100;n++) {
+                send(neutral);
+                wait(5);
+                if(!read(found,out readback)) { good=0; continue; }
+                good=readback.Same(neutral) ? good+1 : 0;
+                if(good==3) return found;
+            }
+            throw new InvalidOperationException(L.NeutralError+(found+1)+L.Axes+readback.LX+","+readback.LY+","+readback.RX+","+readback.RY+L.Buttons+readback.Buttons+L.Triggers+readback.LeftTrigger+","+readback.RightTrigger);
+        }
         public VirtualPad() {
             UserIndex=-1;
             try {
@@ -126,25 +156,14 @@ namespace ClickRelay {
                 if(client==IntPtr.Zero) throw new InvalidOperationException(L.AllocationError);
                 CheckConnection(vigem_connect(client));
                 pad=vigem_target_x360_alloc(); if(pad==IntPtr.Zero) throw new InvalidOperationException(L.CreationError);
-                Check(vigem_target_add(client,pad),L.CreatePad);
-                uint index; Check(vigem_target_x360_get_user_index(client,pad,out index),L.ReadPad); UserIndex=(int)index;
-                if(UserIndex<0 || UserIndex>3) throw new InvalidOperationException(L.NoSlot);
-                // A newly enumerated target can still expose a startup report before
-                // the bus processes its first update. Do not route input until neutral.
-                PadReport neutral=new PadReport();
-                int good=0; PadReport readback=new PadReport();
-                // Force a report change inside the stick dead zone: some bus versions
-                // coalesce an all-zero first update even if XInput is not yet neutral.
-                for(int n=0;n<100 && good<3;n++) {
-                    if(good==0) {
-                        Send(new PadReport {LX=(short)(1+n%2)});
-                        Thread.Sleep(5);
-                    }
-                    Send(neutral);
-                    Thread.Sleep(5);
-                    good=Gamepads.Read(UserIndex,out readback) && readback.Same(neutral) ? good+1 : 0;
+                int occupied=0;
+                for(int i=0;i<4;i++) {
+                    PadReport ignored;
+                    if(Gamepads.Read(i,out ignored)) occupied|=1<<i;
                 }
-                if(good<3) throw new InvalidOperationException(L.NeutralError+(UserIndex+1)+L.Axes+readback.LX+","+readback.LY+","+readback.RX+","+readback.RY+L.Buttons+readback.Buttons+L.Triggers+readback.LeftTrigger+","+readback.RightTrigger);
+                if(occupied==15) throw new InvalidOperationException(L.NoSlot);
+                Check(vigem_target_add(client,pad),L.CreatePad);
+                UserIndex=Identify(occupied,Send,Gamepads.Read,Thread.Sleep);
             } catch { Dispose(); throw; }
         }
         public void Send(PadReport report) { if(pad!=IntPtr.Zero) Check(vigem_target_x360_update(client,pad,report),L.SendInput); }

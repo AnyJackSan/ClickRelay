@@ -23,9 +23,9 @@ Run these checks from a clean directory. They never install a driver. Keyboard c
 | `--ui-check preview.png` | Rule editing, Ctrl+A, batch deletion, keyboard capture, XML and language switching / 规则编辑、Ctrl+A 全选、批量删除、键盘识别、配置读写和双语切换 |
 | `--gamepad-test pads.txt` | Four temporary virtual controllers. Requires ViGEmBus and four free XInput slots. / 临时创建四只虚拟手柄，需装好 ViGEmBus 并空出四个 XInput 插槽。 |
 
-[Driver setup tests](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.3/tests/DriverTests.cs) use a stand-in for the elevated installer. Run `.\tests\Test-Driver.ps1` to check the decision logic. Add `-Online` to fetch the pinned installer and check its signature without running it.
+[Driver setup tests](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.5/tests/DriverTests.cs) use a stand-in for the elevated installer. Run `.\tests\Test-Driver.ps1` to check the decision logic. Add `-Online` to fetch the pinned installer and check its signature without running it.
 
-[驱动测试](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.3/tests/DriverTests.cs)用模拟程序代替需要提权的安装程序。执行 `.\tests\Test-Driver.ps1` 检查安装条件和结果处理。加 `-Online` 会下载并校验指定版本的安装包，不会运行它。
+[驱动测试](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.5/tests/DriverTests.cs)用模拟程序代替需要提权的安装程序。执行 `.\tests\Test-Driver.ps1` 检查安装条件和结果处理。加 `-Online` 会下载并校验指定版本的安装包，不会运行它。
 
 ## Rule switching and repaint / 规则切换与重绘
 

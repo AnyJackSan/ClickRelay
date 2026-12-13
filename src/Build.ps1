@@ -16,5 +16,7 @@ $compilerArgs = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/
 $compilerArgs += @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | Sort-Object Name | ForEach-Object { $_.FullName })
 & $compiler $compilerArgs
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /warn:4 "/out:$out\ClickRelay.PadGuard.exe" "$PSScriptRoot\PadGuard\PadGuard.cs"
+if ($LASTEXITCODE -ne 0) { throw 'PadGuard compilation failed.' }
 if (!$Offline) { & (Join-Path $root 'vendor\Restore.ps1') -Destination $out }
 Write-Output $exe

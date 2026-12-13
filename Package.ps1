@@ -11,6 +11,7 @@ $name = "ClickRelay-v$version-win-x64.zip"
 $file = Join-Path $dir $name
 $files = [ordered]@{
     'ClickRelay.exe' = 'artifacts\bin\ClickRelay.exe'
+    'ClickRelay.PadGuard.exe' = 'artifacts\bin\ClickRelay.PadGuard.exe'
     'ViGEmClient.dll' = 'artifacts\bin\ViGEmClient.dll'
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'

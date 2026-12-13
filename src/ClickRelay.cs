@@ -13,10 +13,10 @@ using System.Xml.Serialization;
 
 [assembly: AssemblyTitle("ClickRelay")]
 [assembly: AssemblyProduct("ClickRelay")]
-[assembly: AssemblyInformationalVersion("0.3.3")]
-[assembly: AssemblyFileVersion("0.3.3.0")]
+[assembly: AssemblyInformationalVersion("0.3.5")]
+[assembly: AssemblyFileVersion("0.3.5.0")]
 [assembly: AssemblyDescription("Mouse, keyboard and gamepad auto-repeat for Windows / 多设备连点助手")]
-[assembly: AssemblyVersion("0.3.3.0")]
+[assembly: AssemblyVersion("0.3.5.0")]
 
 namespace ClickRelay {
     public class Settings {
@@ -306,7 +306,7 @@ namespace ClickRelay {
                 Check(Native.MouseKey(0x20C,0x00020000,out downFlag)=="XButton2" && !downFlag,"mouse side button release decoding");
                 KeyboardChecks.Run();
                 GamepadChecks.UnitTests();
-                File.WriteAllText(report,"PASS: locale defaults and overrides, hold, release, finite count, fresh press, toggle, pause, rapid restart, configuration, native input layout, keyboard output, remap press/release and fast taps, shared keys, controller button mapping and forwarding.\r\n");
+                File.WriteAllText(report,"PASS: locale defaults and overrides, hold, release, finite count, fresh press, toggle, pause, rapid restart, configuration, native input layout, keyboard output, remap press/release and fast taps, shared keys, controller slot discovery, neutral verification, merge route planning, RT toggle and forwarding.\r\n");
             } catch(Exception ex) { File.WriteAllText(report,"FAIL: "+ex+"\r\n"); Environment.ExitCode=1; }
         }
     }
@@ -330,6 +330,8 @@ namespace ClickRelay {
             using(Mutex mutex=new Mutex(true,"Local\\MouseSideButtonClicker.v2",out first)) {
                 if(!first) {
                     IntPtr existing=Native.FindWindow(null,MainForm.WindowTitle);
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.4");
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.3");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.2");
                     // Also find locally tested builds that predate this release.
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.4.2");

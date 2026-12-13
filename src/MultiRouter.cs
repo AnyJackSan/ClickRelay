@@ -144,7 +144,7 @@ namespace ClickRelay {
         internal readonly bool[] Lost=new bool[4];
         internal readonly PadReport[] Input=new PadReport[4];
         internal readonly Dictionary<int,RuleView> Rows=new Dictionary<int,RuleView>();
-        internal bool Enabled;
+        internal bool Enabled,Merged;
         internal int ActiveCount;
         internal string Notice;
     }
@@ -160,6 +160,9 @@ namespace ClickRelay {
         volatile bool enabled;
         volatile DesktopRule[] hooks=new DesktopRule[0];
         Func<string> message;
+        internal bool MergePads { get; set; }
+        PadMerge merged;
+        long nextGuardCheck;
         internal bool Enabled { get { return enabled; } }
         internal MultiRouter() : this(Native.Emit) {}
         internal MultiRouter(Action<string,bool> emit) {
@@ -175,6 +178,17 @@ namespace ClickRelay {
         }
         internal static bool IsVirtual(int index,RoutingView view) {
             return index>=0 && Array.IndexOf(view.Outputs,index)>=0;
+        }
+        // Route both wired pads in slot order, including a partner with no rules.
+        // Passing the partner through unchanged prevents it jumping ahead of P1.
+        internal static int PlanMerge(SortedDictionary<int,bool> needed,int physical) {
+            bool match=false;
+            foreach(var pair in needed) if(pair.Value && (physical & (1<<pair.Key))!=0) match=true;
+            if(!match) return 0;
+            int count=PadMerge.Bits(physical);
+            if(count>2) throw new InvalidOperationException(L.MergeDevices);
+            for(int i=0;i<4;i++) if((physical & (1<<i))!=0) needed[i]=true;
+            return count;
         }
         internal void Arm(Profiles profile) {
             profile.Validate();
@@ -193,7 +207,26 @@ namespace ClickRelay {
                     if(!needed.ContainsKey(index)) needed[index]=false;
                     if(Gamepads.IsOutput(s.Output)) needed[index]=true;
                 }
-                if(ruleCount==0) throw new InvalidOperationException(L.NoRules);
+                if(ruleCount==0) { ClearLocked(); throw new InvalidOperationException(L.NoRules); }
+                int mergeCount=0;
+                if(MergePads && needed.ContainsValue(true)) {
+                    int physical=0;
+                    for(int i=0;i<4;i++) {
+                        PadReport report;
+                        if(Gamepads.Read(i,out report)) physical|=1<<i;
+                    }
+                    foreach(PadLane old in lanes.Values) if(old.VirtualIndex>=0) physical&=~(1<<old.VirtualIndex);
+                    try { mergeCount=PlanMerge(needed,physical); }
+                    catch { ClearLocked(); throw; }
+                }
+                // Keep a paused session only for the same physical-to-virtual routes.
+                bool reset=merged!=null && merged.Count!=mergeCount;
+                foreach(PadLane old in lanes.Values) {
+                    if(old.Output==null) continue;
+                    if(mergeCount>0 && (merged==null || old.Lost || old.Fault!=null ||
+                        !needed.ContainsKey(old.Index) || !needed[old.Index])) reset=true;
+                }
+                if(reset) ClearLocked();
                 // Keep existing outputs across pause/re-enable. Probe every source
                 // before creating any output, so a virtual device cannot become an input.
                 foreach(int id in new List<int>(lanes.Keys)) {
@@ -222,6 +255,12 @@ namespace ClickRelay {
                     for(int i=0;i<4;i++) { PadReport unused; if(Gamepads.Read(i,out unused)) occupied++; }
                     foreach(int index in samples.Keys) if(needed[index] && !lanes.ContainsKey(index)) required++;
                     if(occupied+required>4) throw new InvalidOperationException(L.SlotError);
+                    if(mergeCount>0 && merged==null) {
+                        // No hiding unless all connected sources have an output.
+                        if(occupied!=mergeCount || required!=mergeCount) throw new InvalidOperationException(L.MergeDevices);
+                        merged=new PadMerge();
+                        merged.Start(mergeCount);
+                    }
                     foreach(int index in needed.Keys) {
                         if(!samples.ContainsKey(index)) {
                             if(lanes.ContainsKey(index)) lanes[index].Disconnect();
@@ -238,6 +277,14 @@ namespace ClickRelay {
                         }
                         lane.Lost=false; lane.Input=samples[index];
                     }
+                    if(merged!=null) {
+                        merged.Verify();
+                        foreach(PadLane l in lanes.Values) {
+                            PadReport source;
+                            if(l.Output!=null && (l.Lost || !Gamepads.Read(l.Index,out source)))
+                                throw new InvalidOperationException(L.MergeFailed);
+                        }
+                    }
                     for(int i=0;i<profile.Rules.Count;i++) {
                         Settings s=profile.Rules[i]; if(!s.Included) continue;
                         int index=Gamepads.SourceIndex(s.InputDevice);
@@ -251,11 +298,16 @@ namespace ClickRelay {
                     foreach(PadLane l in lanes.Values) l.Armed=!l.Lost;
                     hooks=desktop.ToArray(); enabled=true;
                     if(unavailable.Count>0) message=()=>string.Join(L.Separator,unavailable.ToArray())+L.Skipped;
-                } catch { ClearLocked(); throw; }
+                } catch {
+                    ClearLocked();
+                    if(message!=null) throw new InvalidOperationException(message());
+                    throw;
+                }
             }
         }
 
         internal void Pause() { lock(gate) PauseLocked(); }
+        internal void Stop() { lock(gate) ClearLocked(); }
         void PauseLocked() {
             enabled=false;
             foreach(DesktopRule d in desktop) d.Controller.Disarm();
@@ -265,12 +317,17 @@ namespace ClickRelay {
             PauseLocked(); hooks=new DesktopRule[0];
             foreach(DesktopRule d in desktop) d.Dispose();
             desktop.Clear();
-            foreach(PadLane l in lanes.Values) l.Dispose();
-            lanes.Clear(); message=null;
+            try {
+                foreach(PadLane l in lanes.Values) l.Dispose();
+            } finally {
+                lanes.Clear(); message=null;
+                PadMerge session=merged; merged=null;
+                if(session!=null && !session.Close()) message=()=>L.RestoreError;
+            }
         }
         internal RoutingView View() {
             lock(gate) {
-                RoutingView v=new RoutingView {Enabled=enabled,Notice=message==null?null:message()};
+                RoutingView v=new RoutingView {Enabled=enabled,Merged=merged!=null,Notice=message==null?null:message()};
                 foreach(PadLane l in lanes.Values) {
                     v.Outputs[l.Index]=l.VirtualIndex; v.Lost[l.Index]=l.Lost; v.Input[l.Index]=l.Input;
                     foreach(Pulse p in l.Pulses) v.Rows[p.Row]=new RuleView{Armed=l.Armed,Active=p.Active,Count=p.Count,Total=p.Total,Error=l.Fault};
@@ -289,13 +346,23 @@ namespace ClickRelay {
             while(!quit.WaitOne(waitMs)) {
                 lock(gate) {
                     waitMs=lanes.Count==0 ? 20 : 2;
+                    if(merged!=null && clock.ElapsedMilliseconds>=nextGuardCheck) {
+                        nextGuardCheck=clock.ElapsedMilliseconds+250;
+                        if(!merged.Running) {
+                            ClearLocked();
+                            if(message==null) message=()=>L.MergeFailed;
+                            continue;
+                        }
+                    }
                     bool any=false;
+                    bool broken=false;
                     foreach(PadLane l in lanes.Values) {
                         if(l.Lost || l.Fault!=null) continue;
                         try {
                             PadReport source;
                             if(!Gamepads.Read(l.Index,out source)) {
                                 l.Disconnect();
+                                broken=true;
                                 int lost=l.Index+1;
                                 message=()=>L.Pad+lost+L.Lost;
                                 continue;
@@ -306,10 +373,17 @@ namespace ClickRelay {
                             any|=l.Armed;
                         } catch(Exception ex) {
                             l.Pause(); l.Fault=ex.Message;
+                            broken=true;
                             int paused=l.Index+1;string reason=ex.Message;
                             message=()=>L.Pad+paused+L.PadPaused+reason;
                             try { l.Send(new PadReport()); } catch { }
                         }
+                    }
+                    if(broken && merged!=null) {
+                        var reason=message;
+                        ClearLocked();
+                        if(message==null) message=reason;
+                        continue;
                     }
                     foreach(DesktopRule d in desktop) { CheckDesktop(d); any|=d.Controller.Enabled; }
                     if(!any) enabled=false;

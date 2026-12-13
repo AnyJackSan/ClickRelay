@@ -9,7 +9,8 @@ using System.Threading.Tasks;
 
 namespace ClickRelay {
     public sealed class MainForm : Form {
-        public const string WindowTitle="ClickRelay  v0.3.3";
+        public const string WindowTitle="ClickRelay  v0.3.5";
+        readonly string mergePath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"merge-pads.txt");
         readonly string settingsPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings.xml");
         readonly MultiRouter router=new MultiRouter();
         readonly bool preview;
@@ -27,6 +28,7 @@ namespace ClickRelay {
         readonly List<Action> translations=new List<Action>();
         void Bind(Action render) { translations.Add(render);render(); }
         readonly Slide suppress=new Slide();
+        readonly Slide merge=new Slide();
         readonly ModeChoice mapMode=new ModeChoice(),hold=new ModeChoice(),toggleMode=new ModeChoice();
         readonly ToolTip tips=new ToolTip { InitialDelay=550,ReshowDelay=150,AutoPopDelay=5500,ShowAlways=true };
         readonly Command recordOutput=new Command(),record=new Command(),enable=new Command(),onTop=new Command(),copy=new Command(),remove=new Command(),save=new Command();
@@ -180,10 +182,21 @@ namespace ClickRelay {
             mapping.ForeColor=Ui.Ink;mapping.Font=Ui.Bold;mapping.AutoEllipsis=true;
             mapping.TextAlign=ContentAlignment.MiddleLeft;monitor.TextAlign=ContentAlignment.MiddleLeft;
             monitor.ForeColor=Ui.Muted;monitor.Font=Ui.Small;monitor.AutoEllipsis=true;
-            Put(p,mapping,137,5,462,25);Put(p,monitor,137,29,462,23);
+            Put(p,mapping,137,5,310,25);Put(p,monitor,137,29,310,23);
+            Put(p,merge,452,14,150,30);
+            try { merge.Checked=File.Exists(mergePath) && File.ReadAllText(mergePath).Trim()=="on"; }
+            catch(Exception ex) { warning=L.LoadError+ex.Message; }
+            merge.CheckedChanged+=delegate {
+                StopAll();
+                if(!preview) {
+                    try { File.WriteAllText(mergePath,merge.Checked?"on":"off"); }
+                    catch(Exception ex) { warning=ex.Message; }
+                }
+            };
             Put(p,test,608,10,194,38);
             Bind(delegate {
                 stop.Text=L.Stop;onTop.Text=L.Pin;add.Text=L.Add;rescan.Text=L.Refresh;
+                merge.Text=L.MergePads;Tip(merge,L.Help2.Trim());
                 language.Text=L.Language;recordOutput.Text=L.Keyboard;recordOutput.Font=Ui.Small;mapMode.Text=L.Map;hold.Text=L.Hold;toggleMode.Text=L.Toggle;suppress.Text=L.Block;
                 Tip(enable,L.EnableTip);Tip(stop,L.StopTip);Tip(onTop,L.PinTip);Tip(save,L.SaveTip);
                 Tip(language,L.LangTip);Tip(help,L.GamepadHelp);Tip(remove,L.Delete);Tip(list.All,L.SelectAll);
@@ -562,6 +575,7 @@ namespace ClickRelay {
             RefreshStatus();
         }
         void ArmRules() {
+            router.MergePads=merge.Checked;
             router.Arm(profile); applied=true; warning=flash=null;
             Scan(); loading=true;
             try { string id=DeviceId; LoadDevices(id); } finally { loading=false; }
@@ -590,7 +604,7 @@ namespace ClickRelay {
         }
         void Toggle() {
             if(setup!=null)return;
-            if(router.Enabled) { StopAll(); return; }
+            if(router.Enabled) { router.Pause(); RefreshStatus(); return; }
             StopCapture();
             try {
                 if(!preview && (mouseHook==IntPtr.Zero || keyboardHook==IntPtr.Zero) && profile.Rules.Exists(r=>r.Included && !Gamepads.IsSource(r.InputDevice)))
@@ -606,7 +620,8 @@ namespace ClickRelay {
         }
         void StopAll() {
             StopPendingEnable();
-            StopCapture(); router.Pause(); Flash(L.Stopped);
+            StopCapture(); router.Stop(); applied=false; Flash(L.Stopped);
+            if(!broken) warning=null;
             RefreshStatus();
         }
         void HelpPads() {
@@ -743,7 +758,7 @@ namespace ClickRelay {
             List<string> routes=new List<string>(),live=new List<string>();
             for(int i=0;i<4;i++) {
                 if(view.Outputs[i]>=0)
-                    routes.Add(L.Pad+(i+1)+L.ToVirtual+(view.Outputs[i]+1)+(view.Lost[i] ? L.Disconnected : ""));
+                    routes.Add(L.Pad+(i+1)+(view.Merged ? L.Merged : L.ToVirtual+(view.Outputs[i]+1))+(view.Lost[i] ? L.Disconnected : ""));
                 if(online[i] && !MultiRouter.IsVirtual(i,view)) {
                     PadReport p;
                     if(Gamepads.Read(i,out p)) live.Add("#"+(i+1)+"  "+Gamepads.PressedLabels(p));
@@ -778,10 +793,10 @@ namespace ClickRelay {
             enable.Text=view.Enabled?L.Pause:L.Enable;
             string message=setup!=null&&!setupStop.IsCancellationRequested?L.DriverStatus(setup.Stage):
                 recording?(outputCapture?L.OutputPrompt:L.AwaitingTrigger):
-                (warning??(view.Enabled?view.Notice:null)??(DateTime.UtcNow<flashEnd?flash:null));
+                (warning??view.Notice??(DateTime.UtcNow<flashEnd?flash:null));
             hint.Visible=message!=null;badge.Visible=message==null;
             if(message!=null) {
-                hint.Text=message;hint.ForeColor=recording?Ui.Accent:warning!=null||view.Enabled&&view.Notice!=null?Ui.Red:Ui.Muted;
+                hint.Text=message;hint.ForeColor=recording?Ui.Accent:warning!=null||view.Notice!=null?Ui.Red:Ui.Muted;
                 Tip(hint,message);
             }
             if(!preview) {
@@ -830,7 +845,7 @@ namespace ClickRelay {
                     bool changed=form.dirty;string source=form.DeviceId;
                     form.language.PerformClick();Application.DoEvents();
                     if(L.Chinese==original||form.DeviceId!=source||form.dirty!=changed||form.language.Text!=L.Language||
-                        form.hold.Text!=L.Hold||form.list.All.Text!=L.Device||form.list.Columns[1].Text!=L.Mapping||
+                        form.hold.Text!=L.Hold||form.merge.Text!=L.MergePads||form.list.All.Text!=L.Device||form.list.Columns[1].Text!=L.Mapping||
                         form.tips.GetToolTip(form.enable)!=L.EnableTip||form.enable.Text!=L.Enable)
                         throw new Exception("Live language switch failed.");
                     form.Snapshot(path+".switched.png");form.language.PerformClick();Application.DoEvents();

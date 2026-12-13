@@ -1,5 +1,25 @@
 # 更新日志 / Changelog
 
+## v0.3.5 · 2026-12-14
+
+[下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.5/ClickRelay-v0.3.5-win-x64.zip) · [v0.3.3 → v0.3.5](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.3...v0.3.5)
+
+### 中文
+
+- **合并手柄。** 如果按下连发键时游戏多出一名玩家，先退出游戏，打开「合并手柄」，按 **F8**，看到「已合并」再进游戏。摇杆和连发按键会从同一只虚拟手柄输出，不用改 Steam 键位。
+- 支持一到两只 USB 有线 Xbox 手柄。第二只没设规则时，按键和摇杆照常转发。**F8** 暂停连发，**F12** 结束合并、恢复实体手柄。
+- 修正了虚拟手柄编号识别错误。实体摇杆轻微偏移时，不再误报「虚拟手柄未能归中」。
+
+合并默认关闭，需另装 [HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)。请完整解压，保留 `ClickRelay.PadGuard.exe`。使用 Xbox Synthetic Gamepad Bus 18.14.58.767 的用户，安装前请看 [Code 10 兼容性报告](https://github.com/nefarius/HidHide/issues/223)。
+
+### English
+
+- **Merge pads.** If pressing the repeat button adds another player, close the game, turn on **Merge pads** and press **F8**. Wait for **Merged** before launching the game. Stick input and repeats now share one virtual controller per player. No Steam binding changes are needed.
+- Connect one or two wired USB Xbox controllers. A second pad without rules passes through unchanged. **F8** pauses repeats. **F12** ends the session and restores the physical pads.
+- Fixed virtual slot detection. A slightly off-center physical stick could previously cause a false neutral-position error.
+
+Merging is off by default and requires a separate [HidHide installation](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0). Extract the full ZIP, including `ClickRelay.PadGuard.exe`. If you use Xbox Synthetic Gamepad Bus 18.14.58.767, read the [Code 10 compatibility report](https://github.com/nefarius/HidHide/issues/223) before installing.
+
 ## v0.3.3 · 2026-12-13
 
 [下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.3/ClickRelay-v0.3.3-win-x64.zip) · [v0.3.2 → v0.3.3](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.2...v0.3.3)

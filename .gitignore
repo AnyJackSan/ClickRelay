@@ -9,6 +9,7 @@
 settings.xml
 settings.ini
 language.txt
+merge-pads.txt
 .vs/
 .vscode/
 *.user

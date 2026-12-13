@@ -2,7 +2,7 @@
 
 ClickRelay 是 Windows 上的多设备连点器。键盘、鼠标和手柄可以同时用，每条规则单独设按键、间隔和次数。按键可以一对一映射，也可以按住连发或按一下切换。
 
-[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.3/ClickRelay-v0.3.3-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
+[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.5/ClickRelay-v0.3.5-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
 
 解压 Windows x64 版，运行 `ClickRelay.exe`。**F8** 启用或暂停勾选的规则，**F12** 停止所有规则。
 
@@ -36,9 +36,9 @@ v0.3.2 起可以输出键盘按键。打开窗口或点「新增」时，设备�
 
 同一只手柄也能设好几个键。点「新增」，设备选「手柄 1」，触发键选 RB，输出选「同一按键」。现在按住 RB 就能连发 RB。
 
-按 F8 后，窗口底部会显示每只手柄对应的虚拟编号。比如显示 `手柄 1 → 虚拟 #3`，就在游戏里给一号玩家选 3 号手柄。游戏如果同时读取实体和虚拟手柄，按一次可能算两次。「屏蔽原键」只管虚拟手柄，不能隐藏实体手柄。
+**按一下就多出一名玩家？** 「合并手柄」默认关闭，需要另装 [HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)。先退出游戏，打开「合并手柄」并按 **F8**。等底部显示「已合并」再进游戏。摇杆和连发都走同一只虚拟手柄。「屏蔽原键」决定是否保留触发键。
 
-两只实体手柄加两只虚拟手柄，正好用完 XInput 的四个位置。一只掉线不影响另一只。重连后先核对编号，再重新启用。
+合并支持一到两只 USB 有线 Xbox 手柄。第二只没设连发就原样转发。**F8** 暂停连发但保持合并，**F12**、退出或手柄掉线会结束合并。请保留同目录的 ClickRelay.PadGuard.exe。安装驱动前请查看 [Xbox Synthetic Gamepad Bus 的 Code 10 兼容性报告](https://github.com/nefarius/HidHide/issues/223)。
 
 ## 第一次用手柄连发
 

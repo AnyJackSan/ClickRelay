@@ -18,7 +18,64 @@ namespace ClickRelay {
         static Settings Rule(int id,string trigger,string output,int interval,int hold,int limit,bool toggle) {
             return new Settings {InputDevice="XInput:"+id,Trigger="Pad:"+trigger,Output="Pad:"+output,IntervalMs=interval,PressMs=hold,Limit=limit,ToggleMode=toggle};
         }
+        static void CheckSlotDiscovery() {
+            PadReport sent=new PadReport(),zero=new PadReport();
+            Action<PadReport> send=delegate(PadReport report) {
+                Check(report.Buttons==0 && report.LeftTrigger==0 && report.RightTrigger==0,"probe pressed a control");
+                sent=report;
+            };
+            int ticks=0,neutralReads=0;
+            int slot=VirtualPad.Identify(1,send,delegate(int i,out PadReport state) {
+                Check(i!=0,"probe sampled the physical controller");
+                state=zero;
+                if(i==2) return true; // Another newly connected, centered device.
+                if(i!=1 || ticks<10) return false;
+                state=sent;
+                if(sent.Same(zero) && ++neutralReads==2) state.LX=1;
+                return true;
+            },delegate(int ms){ticks++;});
+            Check(slot==1 && neutralReads==5 && sent.Same(zero),"late slot and three consecutive neutral reports");
+
+            // The second output must skip the first virtual output as well as both inputs.
+            slot=VirtualPad.Identify(7,send,delegate(int i,out PadReport state) {
+                Check(i==3,"an occupied slot was reused");
+                state=sent; return true;
+            },delegate{});
+            Check(slot==3,"two independent virtual outputs");
+            bool rejected=false;
+            try {
+                VirtualPad.Identify(1,send,delegate(int i,out PadReport state) {
+                    state=zero; return true;
+                },delegate{});
+            } catch(InvalidOperationException ex) { rejected=ex.Message==L.UnverifiedSlot; }
+            Check(rejected,"idle slot without a matching response must not be selected");
+            rejected=false;
+            try {
+                VirtualPad.Identify(1,send,delegate(int i,out PadReport state) {
+                    state=sent; return true;
+                },delegate{});
+            } catch(InvalidOperationException ex) { rejected=ex.Message==L.SlotConflict; }
+            Check(rejected,"ambiguous output must not be selected");
+            rejected=false;
+            try {
+                VirtualPad.Identify(1,send,delegate(int i,out PadReport state) {
+                    state=sent.Same(zero) ? new PadReport{LX=809,LY=-556,RX=784,RY=-646} : sent;
+                    return i==1;
+                },delegate{});
+            } catch(InvalidOperationException ex) { rejected=ex.Message.StartsWith(L.NeutralError+"2"+L.Axes); }
+            Check(rejected,"a verified output with nonzero axes must still fail");
+        }
         public static void UnitTests() {
+            CheckSlotDiscovery();
+            var wanted=new SortedDictionary<int,bool>{{0,true}};
+            Check(MultiRouter.PlanMerge(wanted,3)==2 && wanted[1],"second physical pad needs a pass-through lane");
+            wanted=new SortedDictionary<int,bool>{{2,true}};
+            Check(MultiRouter.PlanMerge(wanted,3)==0 && wanted.Count==1,"missing source must not hide unrelated devices");
+            wanted=new SortedDictionary<int,bool>{{1,true},{0,false}};
+            Check(MultiRouter.PlanMerge(wanted,3)==2 && wanted[0],"preserve player order with only a P2 pad output");
+            bool reject=false;
+            try { MultiRouter.PlanMerge(wanted,7); } catch(InvalidOperationException) { reject=true; }
+            Check(reject,"three physical pads leave too few slots");
             Check(Marshal.SizeOf(typeof(PadReport))==12 && Marshal.SizeOf(typeof(PadState))==16,"native layout");
             foreach(string name in Gamepads.Keys) {
                 PadReport s=new PadReport(); Gamepads.Set(ref s,"Pad:"+name,true);
@@ -26,6 +83,19 @@ namespace ClickRelay {
                 Gamepads.Set(ref s,"Pad:"+name,false); Check(s.Same(new PadReport()),"release: "+name);
             }
             PadReport zero=new PadReport(),both=new PadReport{Buttons=0x3000,LX=1200,LY=-3000};
+            using(PadLane lane=new PadLane(0)) {
+                PadReport input=new PadReport{LX=809,LY=-556,RX=784,RY=-646};
+                Settings rule=Rule(0,"RT","X",50,49,0,true);
+                rule.SuppressTrigger=false;
+                lane.Armed=true;
+                lane.Pulses.Add(new Pulse(0,rule,input));
+                Check(lane.Compose(input,0).Same(input),"physical stick offset is not a button press");
+                input.RightTrigger=200;
+                PadReport expected=input; expected.Buttons=0x4000;
+                Check(lane.Compose(input,1).Same(expected),"RT toggles X without changing axes or RT");
+                input.RightTrigger=0; expected.RightTrigger=0;
+                Check(lane.Compose(input,50).Same(input) && lane.Compose(input,51).Same(expected),"X repeats after RT release");
+            }
             using(PadLane lane=new PadLane(0)) {
                 lane.Armed=true;
                 lane.Pulses.Add(new Pulse(0,Rule(0,"A","Same",50,10,0,false),zero));
