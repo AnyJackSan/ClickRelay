@@ -27,7 +27,7 @@ namespace ClickRelay {
         readonly int[] widths = { 96,130,59,72,89 };
         public RuleList() {
             DoubleBuffered=true;
-            View=View.Details; FullRowSelect=true; MultiSelect=false; HideSelection=false;
+            View=View.Details; FullRowSelect=true; MultiSelect=true; HideSelection=false;
             CheckBoxes=true; HeaderStyle=ColumnHeaderStyle.None; BorderStyle=BorderStyle.None;
             Font=Ui.Body; OwnerDraw=true; ShowItemToolTips=true; AccessibleName=L.Rules;
             SmallImageList=new ImageList { ImageSize=new Size(1,Ui.U(39)) };
@@ -102,7 +102,11 @@ namespace ClickRelay {
                 int x=(short)(m.LParam.ToInt64()&65535),y=(short)(m.LParam.ToInt64()>>16);
                 if(x>=0&&x<Ui.U(27)) {
                     ListViewItem row=GetItemAt(Ui.U(32),y);
-                    if(row!=null) {Focus();row.Focused=true;row.Selected=true;row.Checked=!row.Checked;return;}
+                    if(row!=null) {
+                        Focus();
+                        if(!row.Selected) { SelectedIndices.Clear(); row.Selected=true; }
+                        row.Focused=true; row.Checked=!row.Checked; return;
+                    }
                 }
             }
             base.WndProc(ref m);

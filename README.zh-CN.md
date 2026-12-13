@@ -2,7 +2,7 @@
 
 ClickRelay 是 Windows 上的多设备连点器。键盘、鼠标和手柄可以同时用，每条规则单独设按键、间隔和次数。按键可以一对一映射，也可以按住连发或按一下切换。
 
-[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.2/ClickRelay-v0.3.2-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
+[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.3/ClickRelay-v0.3.3-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
 
 解压 Windows x64 版，运行 `ClickRelay.exe`。**F8** 启用或暂停勾选的规则，**F12** 停止所有规则。
 
@@ -23,6 +23,8 @@ v0.3.2 起可以输出键盘按键。打开窗口或点「新增」时，设备�
 图里的 `F → 右键` 是另一条规则。点「新增」，再点「识别」后按 F。输出选「鼠标右键」，模式选「切换」，次数填 5。这样按一次 F，右键就点 5 次。
 
 改规则时，连发会暂停。改完再按 F8，勾选的规则一起生效。
+
+要清空规则，点一下列表，按 **Ctrl+A**，再点垃圾桶。只删几条时，先点第一条，再按住 **Ctrl** 点选其他行。删除按钮会显示要删的条数。只有高亮的行会被删除，勾选框只管启用。
 
 ## 两只手柄都用 RT，怎么分开设？
 

@@ -2,7 +2,7 @@
 
 ClickRelay remaps keys and repeats inputs on Windows. Use a keyboard, mouse and gamepads together. Each rule has its own trigger, output, interval and repeat count.
 
-[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.2/ClickRelay-v0.3.2-win-x64.zip) · [Changelog](CHANGELOG.md) · [Keyboard mapping screenshot](docs/en.png) · [简体中文](README.zh-CN.md)
+[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.3/ClickRelay-v0.3.3-win-x64.zip) · [Changelog](CHANGELOG.md) · [Keyboard mapping screenshot](docs/en.png) · [简体中文](README.zh-CN.md)
 
 Extract the Windows x64 ZIP and run `ClickRelay.exe`. **F8** enables or pauses checked rules. **F12** stops all rules.
 
@@ -23,6 +23,8 @@ The default rule is `Side 1 → Left`. Press F8, move the pointer over **Test in
 To try the `F → Right` rule in the demo, click **Add**, click **Detect** and press F. Set **Output** to **Right click**, **Mode** to **Toggle** and **Count** to 5. Now a single tap of F triggers five right clicks.
 
 Editing pauses all repeats. Press F8 again to enable the checked rules together.
+
+To clear the list, click a rule, press **Ctrl+A**, then click the trash button. To delete just a few rules, click the first row and **Ctrl-click** the others. The button shows how many rules will be deleted. Only highlighted rows are deleted. Checkboxes control which rules run.
 
 ## Same trigger, different players
 

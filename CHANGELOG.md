@@ -1,5 +1,21 @@
 # 更新日志 / Changelog
 
+## v0.3.3 · 2026-12-13
+
+[下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.3/ClickRelay-v0.3.3-win-x64.zip) · [v0.3.2 → v0.3.3](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.2...v0.3.3)
+
+### 中文
+
+- **批量删除规则。** 点一下规则列表，按 **Ctrl+A** 全选，再点「删除 N 条规则」。只想删几条，先点第一条，再按住 **Ctrl** 点选其他行。
+- 删除按钮显示的是高亮行数。左侧的勾选框只决定按 F8 时启用哪些规则，全选不会改变勾选状态。
+- 编辑间隔、按下时长或次数时，**Ctrl+A** 只选中当前输入框里的数字。
+
+### English
+
+- **Delete multiple rules at once.** Click the rule list, press **Ctrl+A**, then click **Delete N rules**. To delete just a few, click the first row and **Ctrl-click** the others.
+- The delete button counts highlighted rows. Checkboxes control which rules run when you press F8. Selecting all rows leaves the checkboxes unchanged.
+- In the interval, press time and count fields, **Ctrl+A** selects only the number you’re editing.
+
 ## v0.3.2 · 2026-12-13
 
 [下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.2/ClickRelay-v0.3.2-win-x64.zip) · [v0.3.1 → v0.3.2](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.1...v0.3.2)

@@ -39,8 +39,9 @@ namespace ClickRelay {
         internal static string Rules { get { return Chinese ? "按键规则" : "Rules"; } }
         internal static string Add { get { return Chinese ? "新增" : "Add"; } }
         internal static string CopyDefault { get { return Chinese ? "复制到手柄 2" : "Copy to Pad 2"; } }
-        internal static string Delete { get { return Chinese ? "删除选中规则" : "Delete selected rule"; } }
-        internal static string SelectAll { get { return Chinese ? "全选 / 取消全选" : "Select all / clear all"; } }
+        internal static string Delete { get { return Chinese ? "删除高亮的规则（Ctrl+A 全选）" : "Delete highlighted rules (Ctrl+A selects all)"; } }
+        internal static string DeleteMany(int n) { return Chinese ? "删除 "+n+" 条规则" : "Delete "+n+" rules"; }
+        internal static string SelectAll { get { return Chinese ? "勾选 / 取消勾选全部规则" : "Check / uncheck all rules"; } }
         internal static string Editor { get { return Chinese ? "规则设置" : "Edit rule"; } }
         internal static string Device { get { return Chinese ? "设备" : "Device"; } }
         internal static string InputDevice { get { return Chinese ? "输入设备" : "Input device"; } }

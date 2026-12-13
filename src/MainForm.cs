@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ClickRelay {
     public sealed class MainForm : Form {
-        public const string WindowTitle="ClickRelay  v0.3.2";
+        public const string WindowTitle="ClickRelay  v0.3.3";
         readonly string settingsPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings.xml");
         readonly MultiRouter router=new MultiRouter();
         readonly bool preview;
@@ -46,6 +46,8 @@ namespace ClickRelay {
         bool loading,building,recording,outputCapture,dirty,broken,ready,applied;
         const string DesktopDevice="Desktop";
         int selected=-1;
+        bool aDown,shortcutA;
+        Panel editor;
         Label editorTitle;
         Settings draft;
         string releaseKey,warning;
@@ -152,7 +154,7 @@ namespace ClickRelay {
             Btn(p,"trash","",421,11,34,32,DeleteSelected,remove);remove.Alert=true;
             list.MakeHeader(p);
             list.All.Click+=delegate{SelectAll();};Put(p,list,1,86,466,244);
-            p=Put(this,new Surface(),496,66,334,340);
+            editor=p=Put(this,new Surface(),496,66,334,340);
             editorTitle=TextAt(p,()=>L.Editor,15,10,120,35,Ui.Title);
             rate.Font=Ui.Bold;rate.TextAlign=ContentAlignment.MiddleRight; rate.ForeColor=Ui.Accent;
             Put(p,rate,150,10,167,35);
@@ -193,9 +195,14 @@ namespace ClickRelay {
             });
             BuildKeyChoices();
             list.SelectedIndexChanged+=delegate {
-                if(building || list.SelectedIndices.Count==0) return;
-                int index=list.SelectedIndices[0];
-                if(index!=selected) Edit(index);
+                if(building || released) return;
+                // A normal row switch briefly has no selection. Do not disable and
+                // re-enable every field between the two native notifications.
+                if(list.SelectedIndices.Count==0) {
+                    BeginInvoke((Action)delegate {
+                        if(!released && !building && list.SelectedIndices.Count==0) SyncSelection();
+                    });
+                } else SyncSelection();
             };
             list.ItemCheck+=delegate(object sender,ItemCheckEventArgs e) {
                 if(building||profile.Rules[e.Index].Included==(e.NewValue==CheckState.Checked)) return;
@@ -242,7 +249,12 @@ namespace ClickRelay {
                     BuildKeyChoices();
                     deviceChoices=-1;
                 } finally { loading=false; }
-                RefreshRules(selected);
+                // Relabel the existing rows without discarding a multi-selection.
+                list.BeginUpdate();
+                try { for(int i=0;i<profile.Rules.Count;i++) UpdateRow(i); }
+                finally { list.EndUpdate(); }
+                Edit(selected);
+                SyncSelection();
                 if(!preview) {
                     try { L.Persist(); }
                     catch(Exception ex){warning=L.LangError+ex.Message;}
@@ -367,6 +379,39 @@ namespace ClickRelay {
                 if(index>=0) { list.Items[index].Selected=true; list.Items[index].Focused=true; list.Items[index].EnsureVisible(); }
             } finally { list.EndUpdate(); building=false; }
             Edit(index);
+            SyncSelection();
+        }
+        // Checked rows run on F8. Highlighted rows are the only deletion targets.
+        void SyncSelection() {
+            int count=list.SelectedIndices.Count;
+            bool multi=count>1;
+            if(count>0 && (selected<0 || !list.Items[selected].Selected)) Edit(list.SelectedIndices[0]);
+            if(recording && count!=1 && draft==null) StopCapture();
+            bool editable=count==1 || draft!=null;
+            if(editor.Enabled!=editable) editor.Enabled=editable;
+            remove.Enabled=count>0;
+            copy.Visible=!multi;
+            remove.Bounds=multi ? Ui.R(275,11,180,32) : Ui.R(421,11,34,32);
+            remove.Text=multi ? L.DeleteMany(count) : "";
+            Tip(remove,multi ? remove.Text : L.Delete);
+            UpdateCopy();
+        }
+        protected override bool ProcessCmdKey(ref Message msg,Keys keyData) {
+            if(keyData!=(Keys.Control|Keys.A) || recording || device.DroppedDown || key.DroppedDown || target.DroppedDown)
+                return base.ProcessCmdKey(ref msg,keyData);
+            foreach(NumericUpDown box in new NumericUpDown[]{interval,duration,limit}) {
+                if(box.ContainsFocus) { box.Select(0,box.Text.Length); return true; }
+            }
+            if(list.Items.Count==0) return true;
+            list.Focus();
+            if(list.SelectedIndices.Count==list.Items.Count) return true;
+            building=true; list.BeginUpdate();
+            try {
+                foreach(ListViewItem row in list.Items) row.Selected=true;
+                if(list.FocusedItem==null) list.Items[0].Focused=true;
+            } finally { list.EndUpdate(); building=false; }
+            SyncSelection();
+            return true;
         }
         void UpdateRow(int i) {
             FillRow(list.Items[i],profile.Rules[i]);
@@ -388,11 +433,6 @@ namespace ClickRelay {
             try {
                 if(index>=0) draft=null;
                 editorTitle.Text=draft==null?L.Editor:L.NewRule;
-                remove.Enabled=index>=0;
-                bool editable=index>=0 || draft!=null;
-                if(device.Enabled!=editable)
-                    foreach(Control c in new Control[]{device,desktopKey,desktopTarget,padKey,padTarget,hold,toggleMode,interval,duration,limit,suppress,record,recordOutput,mapMode})
-                        c.Enabled=editable;
                 if(index<0 && draft==null) {
                     device.SelectedIndex=-1; key.SelectedIndex=target.SelectedIndex=-1;rate.Text="";
                     copy.Enabled=false;mapMode.Checked=hold.Checked=toggleMode.Checked=false;
@@ -426,7 +466,7 @@ namespace ClickRelay {
             return id==0?1:0;
         }
         void UpdateCopy() {
-            copy.Enabled=selected>=0&&Gamepads.IsSource(DeviceId);
+            copy.Enabled=selected>=0 && list.SelectedIndices.Count==1 && Gamepads.IsSource(DeviceId);
             copy.Text=copy.Enabled?L.CopyTo+(OtherPad()+1):L.CopyPad;
         }
         void Changed(object sender,EventArgs e) { if(!loading) ApplyEditor(); }
@@ -463,9 +503,11 @@ namespace ClickRelay {
                 var row=new ListViewItem(new string[]{"","","","",""});
                 row.Checked=s.Included; FillRow(row,s);
                 list.Items.Add(row);
+                list.SelectedIndices.Clear();
                 row.Selected=true; row.Focused=true; row.EnsureVisible();
             } finally { building=false; }
             Edit(index);
+            SyncSelection();
         }
         void NewRule() {
             Settings s=new Settings {InputDevice="Mouse"};
@@ -479,6 +521,7 @@ namespace ClickRelay {
             int existing=profile.Rules.FindIndex(r=>r.InputDevice==s.InputDevice && r.Trigger==s.Trigger && r.Target==s.Target);
             if(existing>=0) {
                 var row=list.Items[existing];
+                list.SelectedIndices.Clear();
                 row.Selected=true; row.Focused=true; row.EnsureVisible();
                 Flash(L.Duplicate); return;
             }
@@ -486,10 +529,17 @@ namespace ClickRelay {
             Flash(L.Copied+(dest+1));
         }
         void DeleteSelected() {
-            if(selected<0) return;
-            InvalidateRun(); profile.Rules.RemoveAt(selected);
+            int count=list.SelectedIndices.Count;
+            if(count==0) return;
+            int[] rows=new int[count];
+            list.SelectedIndices.CopyTo(rows,0);
+            Array.Sort(rows);
+            InvalidateRun();
+            if(count==profile.Rules.Count) profile.Rules.Clear();
+            else for(int i=count-1;i>=0;i--) profile.Rules.RemoveAt(rows[i]);
             if(profile.Rules.Count==0) OpenDesktopEditor();
-            else RefreshRules(Math.Min(selected,profile.Rules.Count-1));
+            else RefreshRules(Math.Min(rows[0],profile.Rules.Count-1));
+            RefreshStatus();
         }
         void SelectAll() {
             bool check=profile.Rules.Exists(r=>!r.Included);
@@ -640,7 +690,20 @@ namespace ClickRelay {
         // has focus, route them to the test panel rather than its live controls.
         // Pair releases with their original destination even after focus changes.
         bool KeyboardEvent(Native.KeyboardHookData data,bool down) {
-            if(data.extra.ToUInt64()!=Native.Marker) return HandleKey(Native.KeyboardKey(data.vkCode),down);
+            if(data.extra.ToUInt64()!=Native.Marker) {
+                // A can itself be a blocked trigger. Keep its repeats and release
+                // with the original destination even if Ctrl is released first.
+                if(data.vkCode==(uint)Keys.A) {
+                    if(down && !aDown) shortcutA=!recording && ModifierKeys==Keys.Control &&
+                        Native.GetForegroundWindow()==Handle;
+                    aDown=down;
+                    if(shortcutA) {
+                        if(!down) shortcutA=false;
+                        return false;
+                    }
+                }
+                return HandleKey(Native.KeyboardKey(data.vkCode),down);
+            }
             return RouteTestKey(data.vkCode,down,!preview && Native.GetForegroundWindow()==Handle);
         }
         bool RouteTestKey(uint vk,bool down,bool inEditor) {
@@ -826,7 +889,10 @@ namespace ClickRelay {
                     form.onTop.PerformClick();form.RefreshStatus();form.Snapshot(path+".mouse.png");
                     form.remove.PerformClick(); form.RefreshStatus();
                     if(form.profile.Rules.Count!=loaded.Rules.Count-1) throw new Exception("Rule delete failed.");
-                    while(form.profile.Rules.Count>0)form.DeleteSelected();
+                    while(form.profile.Rules.Count>0) {
+                        if(!form.remove.Enabled) throw new Exception("No selection after a single deletion.");
+                        form.remove.PerformClick();
+                    }
                     form.RefreshStatus();
                     if(form.remove.Enabled||form.copy.Enabled||!form.device.Enabled||form.list.All.Enabled||form.DeviceId!=DesktopDevice)
                         throw new Exception("Empty list checks failed.");
@@ -834,10 +900,59 @@ namespace ClickRelay {
                     if(form.selected!=0||!form.device.Enabled||form.DeviceId!=DesktopDevice||form.copy.Enabled||Id(form.key)!="XButton1")
                         throw new Exception("New rule from empty state failed.");
                     form.CheckKeyboard(path);
+                    form.CheckBatchDelete(path);
                     form.CheckDesktopDefaults(path);
                 }
-                File.WriteAllText(path+".txt","PASS ("+(L.Chinese?"zh-CN":"en")+"): keyboard/mouse default (startup, pad-only draft, mixed, empty, after pad, rescan), both trigger types with no device switch, pad preservation, pending setup stop/edit, live language switch, draft preserved, runtime icons, add, device-specific copy, XML reload, select all/none/partial, hold/toggle, suppress, 12/0 count, timing clamp, mouse shortcut, delete, empty list, reset, keyboard capture/cancel, feedback guard, focused test panel, Map/Hold/Toggle, profile v5 reload and layout render.");
+                File.WriteAllText(path+".txt","PASS ("+(L.Chinese?"zh-CN":"en")+"): keyboard/mouse default (startup, pad-only draft, mixed, empty, after pad, rescan), both trigger types with no device switch, pad preservation, pending setup stop/edit, live language switch, draft preserved, runtime icons, add, device-specific copy, XML reload, select all/none/partial, hold/toggle, suppress, 12/0 count, timing clamp, mouse shortcut, single delete, Ctrl+A, number focus, multi-selection, partial deletion, clear and reload, empty list, reset, keyboard capture/cancel, feedback guard, focused test panel, Map/Hold/Toggle, profile v5 reload and layout render.");
             } catch(Exception ex) { File.WriteAllText(path+".txt","FAIL: "+ex); Environment.ExitCode=1; }
+        }
+        void CheckBatchDelete(string path) {
+            // Use the four mixed keyboard/mouse/pad rules from CheckKeyboard.
+            list.Items[1].Checked=false;
+            dirty=false; RefreshStatus();
+            Message msg=Message.Create(list.Handle,0x100,(IntPtr)Keys.A,IntPtr.Zero);
+            const Keys selectAll=Keys.Control|Keys.A;
+            list.SelectedIndices.Clear(); Application.DoEvents();
+            remove.PerformClick();
+            if(remove.Enabled || profile.Rules.Count!=4 || dirty) throw new Exception("Delete without a selection.");
+            list.Items[0].Selected=true;
+            foreach(NumericUpDown box in new NumericUpDown[]{interval,duration,limit}) {
+                box.Focus();
+                ProcessCmdKey(ref msg,selectAll);
+                TextBox input=null;
+                foreach(Control c in box.Controls) if(c is TextBox) input=(TextBox)c;
+                if(!box.ContainsFocus || list.SelectedIndices.Count!=1 || input==null ||
+                   input.Text.Length==0 || input.SelectionLength!=input.Text.Length)
+                    throw new Exception("Ctrl+A did not select just the number.");
+            }
+            list.Focus();
+            if(!ProcessCmdKey(ref msg,selectAll) || list.SelectedIndices.Count!=4 || !remove.Enabled ||
+               remove.Text!=L.DeleteMany(4) || editor.Enabled || copy.Visible || dirty ||
+               list.CheckedItems.Count!=3 || list.Items[1].Checked || profile.Rules[1].Included)
+                throw new Exception("Ctrl+A changed the wrong rows or checkboxes.");
+            Snapshot(path+".selected.png");
+            language.PerformClick();
+            if(list.SelectedIndices.Count!=4 || remove.Text!=L.DeleteMany(4) || dirty)
+                throw new Exception("Language switch changed the selection.");
+            language.PerformClick();
+            list.Items[0].Selected=list.Items[2].Selected=false;
+            Settings first=profile.Rules[0],second=profile.Rules[2];
+            remove.PerformClick();
+            if(profile.Rules.Count!=2 || profile.Rules[0]!=first || profile.Rules[1]!=second ||
+               list.SelectedIndices.Count!=1 || selected!=1 || !editor.Enabled || !dirty)
+                throw new Exception("Non-contiguous deletion removed the wrong rules.");
+            ProcessCmdKey(ref msg,selectAll);
+            NewRule();
+            if(list.SelectedIndices.Count!=1 || selected!=2 || remove.Text!="" || !editor.Enabled)
+                throw new Exception("Add kept a stale multi-selection.");
+            ProcessCmdKey(ref msg,selectAll);
+            remove.PerformClick();
+            ProcessCmdKey(ref msg,selectAll);
+            profile.Save(path+".empty.xml");
+            if(Profiles.Load(path+".empty.xml").Rules.Count!=0 || list.Items.Count!=0 || remove.Enabled ||
+               draft==null || !device.Enabled || DeviceId!=DesktopDevice || list.All.Enabled)
+                throw new Exception("Clearing and reopening an empty list failed.");
+            Snapshot(path+".cleared.png");
         }
         void CheckDesktopDefaults(string path) {
             profile=new Profiles();

@@ -28,6 +28,7 @@ internal static class RuleSwitchTest {
     }
     static void Pick(MainForm f,ListView list,Profiles p,int row) {
         ListViewItem item=list.Items[row];
+        list.SelectedIndices.Clear();
         item.Selected=true; item.Focused=true; item.EnsureVisible();
         Application.DoEvents();
         Settings r=p.Rules[row];
