@@ -1,5 +1,27 @@
 # 更新日志 / Changelog
 
+## v0.3.6 · 2026-12-20
+
+[下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.6/ClickRelay-v0.3.6-win-x64.zip) · [v0.3.5 → v0.3.6](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.5...v0.3.6)
+
+### 中文
+
+修复了两只 USB 手柄都能用，按 **F8** 却提示「Xbox Synthetic Gamepad Bus 启动异常，已取消合并」的问题。
+
+- 总线报 **Code 10（0xC0000182）** 时，ClickRelay 会继续检查有线手柄。只有实体手柄正常、隐藏生效、虚拟输出数量正确时，才会显示「已合并」。
+- 此更新不修改 Windows 驱动。设备管理器仍可能显示 [Code 10](https://github.com/nefarius/HidHide/issues/223)。
+
+升级时请先退出 ClickRelay，完整解压新版，别漏掉 `ClickRelay.PadGuard.exe`。原有的 `settings.xml` 可以继续用。
+
+### English
+
+Fixed a case where **F8** cancelled merging because the Xbox Synthetic Gamepad Bus failed to start, even though both USB controllers worked.
+
+- For **Code 10 with status 0xC0000182**, ClickRelay now checks the wired controllers before deciding whether to proceed. **Merged** still requires working physical controllers, successful hiding and the expected number of virtual outputs.
+- This update does not modify Windows drivers. Device Manager may still show [Code 10](https://github.com/nefarius/HidHide/issues/223).
+
+Quit ClickRelay and extract the full ZIP, including `ClickRelay.PadGuard.exe`. Keep your existing `settings.xml`.
+
 ## v0.3.5 · 2026-12-14
 
 [下载 Windows x64 版 / Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.5/ClickRelay-v0.3.5-win-x64.zip) · [v0.3.3 → v0.3.5](https://github.com/AnyJackSan/ClickRelay/compare/v0.3.3...v0.3.5)

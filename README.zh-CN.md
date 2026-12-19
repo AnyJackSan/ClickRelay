@@ -2,7 +2,7 @@
 
 ClickRelay 是 Windows 上的多设备连点器。键盘、鼠标和手柄可以同时用，每条规则单独设按键、间隔和次数。按键可以一对一映射，也可以按住连发或按一下切换。
 
-[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.5/ClickRelay-v0.3.5-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
+[下载 Windows x64 版](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.6/ClickRelay-v0.3.6-win-x64.zip) · [更新日志](CHANGELOG.md) · [键盘映射截图](docs/zh-CN.png) · [English](README.md)
 
 解压 Windows x64 版，运行 `ClickRelay.exe`。**F8** 启用或暂停勾选的规则，**F12** 停止所有规则。
 
@@ -38,7 +38,7 @@ v0.3.2 起可以输出键盘按键。打开窗口或点「新增」时，设备�
 
 **按一下就多出一名玩家？** 「合并手柄」默认关闭，需要另装 [HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)。先退出游戏，打开「合并手柄」并按 **F8**。等底部显示「已合并」再进游戏。摇杆和连发都走同一只虚拟手柄。「屏蔽原键」决定是否保留触发键。
 
-合并支持一到两只 USB 有线 Xbox 手柄。第二只没设连发就原样转发。**F8** 暂停连发但保持合并，**F12**、退出或手柄掉线会结束合并。请保留同目录的 ClickRelay.PadGuard.exe。安装驱动前请查看 [Xbox Synthetic Gamepad Bus 的 Code 10 兼容性报告](https://github.com/nefarius/HidHide/issues/223)。
+合并支持一到两只 USB 有线 Xbox 手柄。第二只没设连发就原样转发。**F8** 暂停连发但保持合并，**F12**、退出或手柄掉线会结束合并。请保留同目录的 ClickRelay.PadGuard.exe。安装驱动前请查看 [Xbox Synthetic Gamepad Bus 的 Code 10 兼容性报告](https://github.com/nefarius/HidHide/issues/223)。如果总线报 Code 10（0xC0000182），只要 USB 手柄和虚拟输出通过检查，仍可合并。设备管理器里的报错不会因此消失。
 
 ## 第一次用手柄连发
 

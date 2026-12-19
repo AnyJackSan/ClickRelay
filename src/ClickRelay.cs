@@ -13,10 +13,10 @@ using System.Xml.Serialization;
 
 [assembly: AssemblyTitle("ClickRelay")]
 [assembly: AssemblyProduct("ClickRelay")]
-[assembly: AssemblyInformationalVersion("0.3.5")]
-[assembly: AssemblyFileVersion("0.3.5.0")]
+[assembly: AssemblyInformationalVersion("0.3.6")]
+[assembly: AssemblyFileVersion("0.3.6.0")]
 [assembly: AssemblyDescription("Mouse, keyboard and gamepad auto-repeat for Windows / 多设备连点助手")]
-[assembly: AssemblyVersion("0.3.5.0")]
+[assembly: AssemblyVersion("0.3.6.0")]
 
 namespace ClickRelay {
     public class Settings {
@@ -330,6 +330,7 @@ namespace ClickRelay {
             using(Mutex mutex=new Mutex(true,"Local\\MouseSideButtonClicker.v2",out first)) {
                 if(!first) {
                     IntPtr existing=Native.FindWindow(null,MainForm.WindowTitle);
+                    if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.5");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.4");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.3");
                     if(existing==IntPtr.Zero) existing=Native.FindWindow(null,"ClickRelay  v0.3.2");

@@ -11,6 +11,8 @@ using System.Threading;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
+[assembly: System.Reflection.AssemblyFileVersion("0.3.6.0")]
+
 namespace ClickRelay {
     internal static class PhysicalPads {
         const string EnumPath=@"SYSTEM\CurrentControlSet\Enum\";
@@ -19,10 +21,33 @@ namespace ClickRelay {
         [DllImport("cfgmgr32.dll",CharSet=CharSet.Unicode)] static extern int CM_Get_Device_IDW(uint node,StringBuilder id,int length,uint flags);
         [DllImport("cfgmgr32.dll")] static extern int CM_Get_DevNode_Status(out uint status,out uint problem,uint node,uint flags);
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct PropertyKey { public Guid Id; public uint Pid; }
+        [DllImport("cfgmgr32.dll",ExactSpelling=true)]
+        static extern int CM_Get_DevNode_PropertyW(uint node,ref PropertyKey key,out uint type,
+            out uint value,ref uint size,uint flags);
+
+        // HidHide #223: the software bus can fail independently of the USB pads.
+        // Do not generalize this exception to other failure codes or physical devices.
+        internal static bool KnownBusConflict(uint problem,uint ntStatus) {
+            return problem==10 && ntStatus==0xC0000182u;
+        }
         internal static bool BusError() {
             uint node,status,problem;
-            return CM_Locate_DevNodeW(out node,@"SWD\SYNTHETICGAMEPADENUM\SYNTHETICGAMEPAD0",0)==0 &&
-                CM_Get_DevNode_Status(out status,out problem,node,0)==0 && problem!=0;
+            int result=CM_Locate_DevNodeW(out node,@"SWD\SYNTHETICGAMEPADENUM\SYNTHETICGAMEPAD0",0);
+            if(result==0x0D) return false; // CR_NO_SUCH_DEVNODE: no synthetic bus on this PC
+            if(result!=0 || CM_Get_DevNode_Status(out status,out problem,node,0)!=0) return true;
+            if(problem==0) return false;
+            var key=new PropertyKey {Id=new Guid("4340A6C5-93FA-4706-972C-7B648008A5A7"),Pid=12}; // DEVPKEY_Device_ProblemStatus
+            uint type,value,size=4;
+            return CM_Get_DevNode_PropertyW(node,ref key,out type,out value,ref size,0)!=0 ||
+                type!=0x18 || size!=4 || !KnownBusConflict(problem,value);
+        }
+        static bool Started(string id) {
+            uint node,status,problem;
+            return CM_Locate_DevNodeW(out node,id,0)==0 &&
+                CM_Get_DevNode_Status(out status,out problem,node,0)==0 &&
+                problem==0 && (status & 8)!=0; // DN_STARTED
         }
         static string Parent(string id) {
             uint node,parent;
@@ -67,6 +92,8 @@ namespace ClickRelay {
                             }
                             string usb=parent.Contains("&IG_") ? Parent(parent) : parent;
                             if(!WiredXbox(usb)) continue;
+                            if(!Started(usb) || !Started(hid) || (parent!=usb && !Started(parent)))
+                                throw new InvalidOperationException("DEVICES");
                             if(pads.Add(usb)) paths.Add(usb);
                             paths.Add(hid);
                         }

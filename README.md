@@ -2,7 +2,7 @@
 
 ClickRelay remaps keys and repeats inputs on Windows. Use a keyboard, mouse and gamepads together. Each rule has its own trigger, output, interval and repeat count.
 
-[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.5/ClickRelay-v0.3.5-win-x64.zip) · [Changelog](CHANGELOG.md) · [Keyboard mapping screenshot](docs/en.png) · [简体中文](README.zh-CN.md)
+[Download for Windows x64](https://github.com/AnyJackSan/ClickRelay/releases/download/v0.3.6/ClickRelay-v0.3.6-win-x64.zip) · [Changelog](CHANGELOG.md) · [Keyboard mapping screenshot](docs/en.png) · [简体中文](README.zh-CN.md)
 
 Extract the Windows x64 ZIP and run `ClickRelay.exe`. **F8** enables or pauses checked rules. **F12** stops all rules.
 
@@ -38,7 +38,7 @@ Set up `RT → X` on Pad 1. Click **Copy to Pad 2** and change the copy’s outp
 
 **A second player joins on the first press?** Merge pads is off by default. Install [HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0) separately. Close the game, turn on **Merge pads** and press **F8**. Wait for **Merged** before launching the game. Sticks and repeats now share one virtual output per controller. **Block original** controls whether the trigger is forwarded.
 
-Merge supports one or two wired USB Xbox controllers. A second pad without rules passes through unchanged. **F8** pauses repeats but keeps the pads merged. **F12**, quitting or unplugging a pad ends the session. Keep ClickRelay.PadGuard.exe next to ClickRelay.exe. Check the [Xbox Synthetic Gamepad Bus Code 10 report](https://github.com/nefarius/HidHide/issues/223) before installing HidHide.
+Merge supports one or two wired USB Xbox controllers. A second pad without rules passes through unchanged. **F8** pauses repeats but keeps the pads merged. **F12**, quitting or unplugging a pad ends the session. Keep ClickRelay.PadGuard.exe next to ClickRelay.exe. Check the [Xbox Synthetic Gamepad Bus Code 10 report](https://github.com/nefarius/HidHide/issues/223) before installing HidHide. If the bus reports Code 10 with status 0xC0000182, ClickRelay can still merge working USB pads. It does not repair the Windows bus driver.
 
 ## First time using gamepad output
 

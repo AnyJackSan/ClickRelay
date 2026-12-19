@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace ClickRelay {
     public sealed class MainForm : Form {
-        public const string WindowTitle="ClickRelay  v0.3.5";
+        public const string WindowTitle="ClickRelay  v0.3.6";
         readonly string mergePath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"merge-pads.txt");
         readonly string settingsPath=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings.xml");
         readonly MultiRouter router=new MultiRouter();

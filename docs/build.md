@@ -23,9 +23,21 @@ Run these checks from a clean directory. They never install a driver. Keyboard c
 | `--ui-check preview.png` | Rule editing, Ctrl+A, batch deletion, keyboard capture, XML and language switching / 规则编辑、Ctrl+A 全选、批量删除、键盘识别、配置读写和双语切换 |
 | `--gamepad-test pads.txt` | Four temporary virtual controllers. Requires ViGEmBus and four free XInput slots. / 临时创建四只虚拟手柄，需装好 ViGEmBus 并空出四个 XInput 插槽。 |
 
-[Driver setup tests](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.5/tests/DriverTests.cs) use a stand-in for the elevated installer. Run `.\tests\Test-Driver.ps1` to check the decision logic. Add `-Online` to fetch the pinned installer and check its signature without running it.
+[Driver setup tests](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.6/tests/DriverTests.cs) use a stand-in for the elevated installer. Run `.\tests\Test-Driver.ps1` to check the decision logic. Add `-Online` to fetch the pinned installer and check its signature without running it.
 
-[驱动测试](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.5/tests/DriverTests.cs)用模拟程序代替需要提权的安装程序。执行 `.\tests\Test-Driver.ps1` 检查安装条件和结果处理。加 `-Online` 会下载并校验指定版本的安装包，不会运行它。
+[驱动测试](https://github.com/AnyJackSan/ClickRelay/blob/v0.3.6/tests/DriverTests.cs)用模拟程序代替需要提权的安装程序。执行 `.\tests\Test-Driver.ps1` 检查安装条件和结果处理。加 `-Online` 会下载并校验指定版本的安装包，不会运行它。
+
+## Xbox bus checks / 手柄总线检查
+
+~~~powershell
+$cc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+& $cc /nologo /platform:x64 /main:ClickRelay.PadGuardTests /out:artifacts\bin\PadGuardTests.exe src\PadGuard\PadGuard.cs tests\PadGuardTests.cs
+.\artifacts\bin\PadGuardTests.exe
+~~~
+
+Run after building. The default test checks the exact Code 10 signature and rejects unrelated failures. Pass 1 or 2 to also check the corresponding number of connected wired Xbox controllers. This test does not change HidHide settings.
+
+编译后运行。默认测试确认只有指定的 Code 10 组合符合兼容条件。追加参数 1 或 2 可核对已连接的有线 Xbox 手柄数量和设备状态，不会修改 HidHide 设置。
 
 ## Rule switching and repaint / 规则切换与重绘
 
